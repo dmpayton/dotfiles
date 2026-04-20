@@ -1,15 +1,15 @@
 [global]
     ### Font / layout
-    # Adjust the exact name to whatever `fc-list | grep "Fira"` shows
+    # Adjust the exact name to whatever `fc-list | grep "font name"` shows
     font = Play 18
 
-    #width = 320
-    #height = (0, 250)
+    width = (0, 640)
+    height = (0, 480)
     origin = top-right
     offset = (15, 64) # (x, y) from screen corner
     padding = 20
     horizontal_padding = 20
-    corner_radius = 5
+    corner_radius = 0
 
     ### Colors
     background = "#0F1B37"      # theme['background']

@@ -20,26 +20,10 @@ TODAY_COLOR = theme['urgent']
 WEEKEND_COLOR = theme['accent']
 WEEKDAY_COLOR = theme['foreground']
 
-MONO_FONT = 'Fira Code 16'
-
-# -----------------------------------------------------------
-# GET CAL OUTPUT
-# -----------------------------------------------------------
-
-cal_raw = subprocess.check_output(['cal'], text=True)
-lines = cal_raw.splitlines()
-
-if not lines:
-    raise SystemExit(0)
-
-title = lines[0].strip()
-grid_lines = lines[1:]
+MONO_FONT = 'Fira Code Medium 18'
 
 today = datetime.date.today().day
 
-# -----------------------------------------------------------
-# FORMAT CALENDAR GRID
-# -----------------------------------------------------------
 
 def format_line(line, is_header):
     # 20 char calendar width, fixed columns
@@ -85,13 +69,20 @@ def format_line(line, is_header):
 
     return ''.join(out).rstrip()
 
-# Build the formatted calendar body
-formatted_lines = [
-    format_line(line, is_header=(i == 0))
-    for i, line in enumerate(grid_lines)
-]
+lines = (subprocess
+    .check_output(['cal'], text=True)
+    .splitlines()
+)
 
-body = '\n'.join(formatted_lines)
+if not lines:
+    raise SystemExit(0)
+
+title, lines = lines[0].strip(), lines[1:]
+
+body = '\n'.join([
+    format_line(line, is_header=(i == 0))
+    for i, line in enumerate(lines)
+])
 body = f'<span font_desc="{MONO_FONT}">{body}</span>'
 
 title = f'<span foreground="{MONTH_COLOR}"><big><b>{title}</b></big></span>'
@@ -99,7 +90,6 @@ title = f'<span foreground="{MONTH_COLOR}"><big><b>{title}</b></big></span>'
 subprocess.run([
     'notify-send',
     '-a', 'qtile-cal',
-    '-t', '10000',
     '',
-    f'{title}\n{body}',
+    f'{title}\n\n{body}',
 ])
