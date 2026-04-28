@@ -13,21 +13,22 @@ from themes import cyberpunk as theme
 
 mod = "mod4"
 autostart_file = '~/.config/qtile/autostart.sh'
-wallpaper_file = '~/Pictures/retrowave-mountains.jpg'
+wallpaper_file = '~/Pictures/Wallpapers/1358904.png'
 wallpaper_mode = 'fill'
 
 cmd_terminal = guess_terminal()
+# cmd_terminal = 'xfce4-terminal'
 cmd_file_manager = 'thunar'
-cmd_launcher = 'ulauncher'
+cmd_launcher = 'rofi -show drun'
 cmd_screenshot = 'xfce4-screenshooter'
-cmd_lock = 'xfce4-screensaver-command --lock'
+cmd_lock = 'betterlockscreen -l dimpixel'
 
 
 #
 # Layouts
 #
 
-layouts_margin = 20
+layouts_margin = 10
 layouts_border_width = 1
 layouts_border_color = theme['accent']
 layouts_border_focus_color = theme['foreground']
@@ -39,17 +40,17 @@ layouts_border_on_single = True
 #
 
 bar_top_margin = 0
-bar_bottom_margin = 21
+bar_bottom_margin = 11
 bar_left_margin = 0
 bar_right_margin = 0
-bar_size = 48
+bar_size = 42
 bar_background_color = theme['background']
 bar_foreground_color = theme['foreground']
 bar_border_color = theme['disabled']
 bar_background_opacity = 1.0
 bar_global_opacity = 1.0
 bar_font = 'Play'
-bar_font_size = 22
+bar_font_size = 18
 
 
 #

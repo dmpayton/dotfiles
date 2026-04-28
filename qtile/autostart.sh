@@ -1,13 +1,13 @@
 #!/bin/sh
-systemctl --user enable pipewire
-
-sleep 2 &&
 
 xfsettingsd &
 picom &
 dunst &
-cbatticon --critical-level 3 --command-critical-level "systemctl suspend" &
+# cbatticon --critical-level 3 --command-critical-level "systemctl suspend" &
+xfce4-power-manager &
 nm-applet &
-pamac-tray &
-xfce4-screensaver &
-volctl &
+blueman-applet &
+pasystray &
+xfce4-clipman &
+
+xsetroot -cursor_name left_ptr

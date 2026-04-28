@@ -18,9 +18,8 @@ from variables import *
 
 @hook.subscribe.startup_once
 def autostart():
-    subprocess.Popen([
-        os.path.expanduser(autostart_file)
-    ])
+    subprocess.Popen([os.path.expanduser(autostart_file)])
+    subprocess.Popen(['betterlockscreen', '-u', os.path.expanduser(wallpaper_file), '--fx', 'dimpixel', '--dim', '60'])
 
 
 @lazy.function
@@ -30,7 +29,7 @@ def adjust_brightness(qtile, direction):
     '''
     amount = '+1%' if direction == 1 else '1%-'
     for x in range(10):
-        for device in ['nvidia_0', 'intel_backlight']:
+        for device in ['amdgpu_bl1']:
             subprocess.run(f'brightnessctl -d {device} set {amount}', shell=True)
 
 
@@ -177,12 +176,12 @@ keys = [
     Key([], 'XF86MonBrightnessDown', adjust_brightness(-1)),
 
     # Volume Controls
-    Key([], 'XF86AudioRaiseVolume', lazy.spawn('amixer -q sset Master 5%+')),
-    Key([], 'XF86AudioLowerVolume', lazy.spawn('amixer -q sset Master 5%-')),
-    Key([], 'XF86AudioMute', lazy.spawn('amixer -q sset Master 1+ toggle')),
+    Key([], 'XF86AudioRaiseVolume', lazy.spawn('pactl set-sink-volume @DEFAULT_SINK@ +5%')),
+    Key([], 'XF86AudioLowerVolume', lazy.spawn('pactl set-sink-volume @DEFAULT_SINK@ -5%')),
+    Key([], 'XF86AudioMute', lazy.spawn('pactl set-sink-mute @DEFAULT_SINK@ toggle')),
 
     # Toggle Trackpad
-    Key([], 'XF86TouchpadToggle', lazy.spawn('xinput-toggle -r "TouchPad"')),
+    # Key([], 'XF86TouchpadToggle', lazy.spawn('xinput-toggle -r "TouchPad"')),
 
     # Application Launchers
     Key([mod], 'space', lazy.spawn(cmd_launcher)),
@@ -206,7 +205,7 @@ screens = [
             widget.CPUGraph(graph_color='#FF5656', fill_color='#4B2A3F', **Widget.graph),
             widget.MemoryGraph(graph_color='#00FE81', fill_color='#0B544A', **Widget.graph),
             widget.SwapGraph(graph_color='#F2C03B', fill_color='#484438', **Widget.graph),
-            widget.NetGraph(graph_color='#18BAEB', fill_color='#114364', interface='wlp0s20f3', **Widget.graph),
+            widget.NetGraph(graph_color='#18BAEB', fill_color='#114364', interface='wlan0', **Widget.graph),
 
             widget.CurrentLayoutIcon(scale=.4),
             widget.StatusNotifier(),
@@ -271,7 +270,7 @@ group_setup = (
     ('', {  # fa-terminal
         'matches': [Match(wm_class=[cmd_terminal])],
     }),
-    ('', {  # fa-message-lines
+    ('', {  # fa-message-smile
         'layout': 'max',
         'matches': [Match(wm_class=(
             'discord', 'Discord',

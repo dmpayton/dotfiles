@@ -1,0 +1,6 @@
+Net/ThemeName "Tokyonight-Dark"
+Net/IconThemeName "char-white"
+Gtk/FontName "Noto Sans 10"
+Gtk/CursorThemeName "breeze_cursors"
+Gtk/CursorThemeSize 24
+Gtk/ApplicationPreferDarkTheme 1

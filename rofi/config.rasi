@@ -1,0 +1,12 @@
+@theme "simple-tokyonight"
+
+configuration {
+  show-icons: true;
+}
+
+window {
+  location: center;
+  x-offset: 0;
+  y-offset: 0;
+  width: 480px;
+}
