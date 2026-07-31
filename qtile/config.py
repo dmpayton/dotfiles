@@ -10,6 +10,7 @@ from libqtile.lazy import lazy
 from qtile_extras import widget
 from qtile_extras.widget.groupbox2 import GroupBoxRule
 
+from calendar_popup import make_show_calendar
 from kitty_scaling import rescale_all_screens, spawn_scaled_terminal
 from layout_help import make_show_layout_help
 from mouse_screen_focus import start_screen_follows_mouse
@@ -107,7 +108,7 @@ class Widget(object):
         padding=15,
         decorations=[widget.decorations.RectDecoration(**widget_background)],
         mouse_callbacks={
-            'Button1': lambda: os.system('notify-cal.py')
+            'Button1': make_show_calendar()()
         },
     )
 
