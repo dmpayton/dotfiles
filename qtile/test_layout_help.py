@@ -2,7 +2,7 @@ from libqtile.config import Key
 from libqtile.lazy import lazy
 
 import layout_help
-from layout_help import _build_popup
+from layout_help import _build_popup, _group_by_category
 
 
 class FakeLayout:
@@ -120,3 +120,24 @@ def test_build_popup_unmapped_command_falls_to_other():
     popup = _build_popup(None, layout, bindings)
     texts = [c.text for c in popup.controls]
     assert texts == ['ScrollingRowsStub', 'OTHER', f'{"mod+z":<20}some_future_command']
+
+
+def test_group_by_category_guards_against_invalid_category_value():
+    """Verify that if a category value in COMMAND_CATEGORIES doesn't exist
+    in CATEGORY_ORDER, it falls back to 'Other' rather than raising KeyError."""
+    bindings = [('mod+x', 'test_cmd')]
+
+    # Monkeypatch COMMAND_CATEGORIES to include an invalid category value
+    original_categories = layout_help.COMMAND_CATEGORIES.copy()
+    try:
+        layout_help.COMMAND_CATEGORIES['test_cmd'] = 'InvalidCategory'
+        # This should not raise KeyError; the guard should catch it and use 'Other'
+        result = _group_by_category(bindings)
+        # Result should have 'Other' category with the binding
+        assert len(result) == 1
+        assert result[0][0] == 'Other'
+        assert result[0][1] == [('mod+x', 'test_cmd')]
+    finally:
+        # Restore original
+        layout_help.COMMAND_CATEGORIES.clear()
+        layout_help.COMMAND_CATEGORIES.update(original_categories)

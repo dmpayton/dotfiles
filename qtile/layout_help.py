@@ -72,6 +72,8 @@ def _group_by_category(
     groups: dict[str, list[tuple[str, str]]] = {cat: [] for cat in CATEGORY_ORDER}
     for combo, name in bindings:
         category = COMMAND_CATEGORIES.get(name, 'Other')
+        if category not in groups:
+            category = 'Other'
         groups[category].append((combo, name))
     return [(cat, items) for cat, items in groups.items() if items]
 
