@@ -5,7 +5,7 @@ import subprocess
 
 from variables import theme
 
-MONTH_COLOR = theme['accent']
+MONTH_COLOR = theme['urgent']
 TODAY_COLOR = theme['urgent']
 WEEKEND_COLOR = theme['accent']
 WEEKDAY_COLOR = theme['foreground']
@@ -35,7 +35,7 @@ def _format_line(line: str, is_header: bool, highlight_day: int | None) -> str:
         if raw.isdigit():
             day = int(raw)
             if highlight_day is not None and day == highlight_day:
-                out.append(f'<b><span foreground="{TODAY_COLOR}">{raw}</span></b>')
+                out.append(f'<b><span foreground="{TODAY_COLOR}">{cell}</span></b>')
             else:
                 out.append(f'<span foreground="{color}">{cell}</span>')
         else:

@@ -26,14 +26,14 @@ def test_today_is_highlighted_when_viewing_current_month():
     body = calendar_popup.format_calendar_body(
         month=7, year=2026, today=datetime.date(2026, 7, 15), cal_output=JULY_2026,
     )
-    assert f'<span foreground="{calendar_popup.TODAY_COLOR}">15</span>' in body
+    assert f'<span foreground="{calendar_popup.TODAY_COLOR}">15 </span>' in body
 
 
 def test_no_day_highlighted_when_viewing_a_different_month():
     body = calendar_popup.format_calendar_body(
         month=7, year=2026, today=datetime.date(2026, 8, 15), cal_output=JULY_2026,
     )
-    assert calendar_popup.TODAY_COLOR not in body
+    assert f'<b><span foreground="{calendar_popup.TODAY_COLOR}">' not in body
 
 
 def test_weekend_columns_use_weekend_color():
