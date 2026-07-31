@@ -257,3 +257,39 @@ class ScrollingRows(Layout):
             self.group.focus(row.active_column.window, True)
         else:
             self.group.layout_all()
+
+    # -- Width cycling ----------------------------------------------------
+
+    @expose_command()
+    def grow_width(self) -> None:
+        row = self.rows[self.active_row_index]
+        col = row.active_column
+        if col is None:
+            return
+        idx = self.width_presets.index(col.width_fraction)
+        if idx < len(self.width_presets) - 1:
+            col.width_fraction = self.width_presets[idx + 1]
+            self._scroll_into_view(row)
+            self.group.layout_all()
+
+    @expose_command()
+    def shrink_width(self) -> None:
+        row = self.rows[self.active_row_index]
+        col = row.active_column
+        if col is None:
+            return
+        idx = self.width_presets.index(col.width_fraction)
+        if idx > 0:
+            col.width_fraction = self.width_presets[idx - 1]
+            self._scroll_into_view(row)
+            self.group.layout_all()
+
+    @expose_command()
+    def reset_width(self) -> None:
+        row = self.rows[self.active_row_index]
+        col = row.active_column
+        if col is None:
+            return
+        col.width_fraction = self.default_width_fraction
+        self._scroll_into_view(row)
+        self.group.layout_all()

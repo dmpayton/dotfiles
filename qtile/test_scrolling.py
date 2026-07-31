@@ -235,3 +235,36 @@ def test_configure_after_down_hides_previous_row_and_shows_new_row():
     render(layout, all_windows(layout))
     assert a.hidden is True
     assert b.hidden is False
+
+
+def test_grow_width_cycles_through_presets_and_clamps():
+    layout = make_layout()
+    a = FakeWindow("a")
+    layout.add_client(a)
+    assert layout.rows[0].active_column.width_fraction == 0.5
+    layout.grow_width()
+    assert layout.rows[0].active_column.width_fraction == 2 / 3
+    layout.grow_width()
+    assert layout.rows[0].active_column.width_fraction == 1.0
+    layout.grow_width()
+    assert layout.rows[0].active_column.width_fraction == 1.0
+
+
+def test_shrink_width_cycles_through_presets_and_clamps():
+    layout = make_layout()
+    a = FakeWindow("a")
+    layout.add_client(a)
+    layout.shrink_width()
+    assert layout.rows[0].active_column.width_fraction == 1 / 3
+    layout.shrink_width()
+    assert layout.rows[0].active_column.width_fraction == 1 / 3
+
+
+def test_reset_width_restores_default():
+    layout = make_layout()
+    a = FakeWindow("a")
+    layout.add_client(a)
+    layout.grow_width()
+    layout.grow_width()
+    layout.reset_width()
+    assert layout.rows[0].active_column.width_fraction == 0.5
