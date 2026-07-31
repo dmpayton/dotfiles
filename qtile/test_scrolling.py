@@ -617,3 +617,155 @@ def test_moving_group_to_narrower_screen_keeps_focused_column_visible():
         assert w.x + w.width + layout.border_width * 2 <= narrow.x + narrow.width, (
             f"{w.name} placed off the right edge: x={w.x} width={w.width}"
         )
+
+
+def test_set_change_listener_invoked_on_state_change():
+    layout = make_layout()
+    calls = []
+    layout.set_change_listener(lambda: calls.append(1))
+
+    a = FakeWindow("a")
+    layout.add_client(a)
+
+    assert calls == [1]
+
+
+def test_clear_change_listener_stops_notifications():
+    layout = make_layout()
+    calls = []
+    layout.set_change_listener(lambda: calls.append(1))
+    layout.clear_change_listener()
+
+    a = FakeWindow("a")
+    layout.add_client(a)
+
+    assert calls == []
+
+
+def test_no_op_left_does_not_notify():
+    layout = make_layout()
+    a = FakeWindow("a")
+    layout.add_client(a)
+    calls = []
+    layout.set_change_listener(lambda: calls.append(1))
+
+    layout.left()  # already at index 0: no-op
+
+    assert calls == []
+
+
+def test_notify_fires_for_group_focus_commands():
+    """Covers the commands that call self.group.focus(...) instead of
+    self.group.layout_all() -- next/previous/left/right/focus_first/
+    focus_last -- which the naive "wrap layout_all()" approach would
+    have missed entirely."""
+    layout = make_layout()
+    a, b = FakeWindow("a"), FakeWindow("b")
+    layout.add_client(a)
+    layout.add_client(b)
+    layout.focus(a)
+    calls = []
+    layout.set_change_listener(lambda: calls.append(1))
+
+    layout.next()
+    assert calls == [1]
+
+    layout.previous()
+    assert calls == [1, 1]
+
+    layout.right()
+    assert calls == [1, 1, 1]
+
+    layout.left()
+    assert calls == [1, 1, 1, 1]
+
+    layout.focus_last()
+    assert calls == [1, 1, 1, 1, 1]
+
+    layout.focus_first()
+    assert calls == [1, 1, 1, 1, 1, 1]
+
+
+def test_notify_fires_for_layout_all_commands():
+    layout = make_layout()
+    a = FakeWindow("a")
+    layout.add_client(a)
+    calls = []
+    layout.set_change_listener(lambda: calls.append(1))
+
+    layout.grow_width()
+    assert calls == [1]
+    layout.shrink_width()
+    assert calls == [1, 1]
+    layout.reset_width()
+    assert calls == [1, 1, 1]
+    layout.maximize()
+    assert calls == [1, 1, 1, 1]
+    layout.normalize()
+    assert calls == [1, 1, 1, 1, 1]
+
+
+def test_notify_fires_for_row_switching_and_shuffle_commands():
+    layout = make_layout()
+    a, b = FakeWindow("a"), FakeWindow("b")
+    layout.add_client(a)
+    layout.active_row_index = 1
+    layout.add_client(b)
+    layout.active_row_index = 0
+    calls = []
+    layout.set_change_listener(lambda: calls.append(1))
+
+    layout.down()
+    assert calls == [1]
+    layout.up()
+    assert calls == [1, 1]
+    layout.shuffle_down()
+    assert calls == [1, 1, 1]
+    layout.shuffle_up()
+    assert calls == [1, 1, 1, 1]
+
+
+def test_notify_fires_for_shuffle_left_right_and_move_commands():
+    layout = make_layout()
+    a, b = FakeWindow("a"), FakeWindow("b")
+    layout.add_client(a)
+    layout.add_client(b)
+    calls = []
+    layout.set_change_listener(lambda: calls.append(1))
+
+    layout.shuffle_left()
+    assert calls == [1]
+    layout.shuffle_right()
+    assert calls == [1, 1]
+    layout.move_down()
+    assert calls == [1, 1, 1]
+    layout.move_up()
+    assert calls == [1, 1, 1, 1]
+
+
+def test_notify_fires_for_remove():
+    layout = make_layout()
+    a = FakeWindow("a")
+    layout.add_client(a)
+    calls = []
+    layout.set_change_listener(lambda: calls.append(1))
+
+    layout.remove(a)
+
+    assert calls == [1]
+
+
+def test_layout_call_does_not_notify():
+    """Scrolling.layout() is qtile's per-frame relayout entry point,
+    called on every redraw -- not a user-initiated change. It must
+    never fire the change listener, or every screen redraw (idle or
+    not) would rebuild the minimap popup."""
+    layout = make_layout()
+    a = FakeWindow("a")
+    layout.add_client(a)
+    calls = []
+    layout.set_change_listener(lambda: calls.append(1))
+
+    render(layout, [a])
+
+    assert calls == []

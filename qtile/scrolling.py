@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Callable
+
 from libqtile.backend.base import Window
 from libqtile.command.base import expose_command
 from libqtile.config import ScreenRect
@@ -65,12 +67,14 @@ class Scrolling(Layout):
         self.rows: list[Row] = [Row()]
         self.active_row_index: int = 0
         self._screen_rect: ScreenRect | None = None
+        self._change_listener: Callable[[], None] | None = None
 
     def clone(self, group):
         c = Layout.clone(self, group)
         c.rows = [Row()]
         c.active_row_index = 0
         c._screen_rect = None
+        c._change_listener = None
         return c
 
     def _find_row(self, window: Window):
@@ -105,6 +109,16 @@ class Scrolling(Layout):
         col = self.rows[self.active_row_index].active_column
         return col.window if col else None
 
+    def set_change_listener(self, callback: Callable[[], None]) -> None:
+        self._change_listener = callback
+
+    def clear_change_listener(self) -> None:
+        self._change_listener = None
+
+    def _notify_change(self) -> None:
+        if self._change_listener is not None:
+            self._change_listener()
+
     # -- Layout API -------------------------------------------------------
 
     def add_client(self, client: Window) -> None:
@@ -115,6 +129,7 @@ class Scrolling(Layout):
         row.active_index = insert_at
         self._ensure_trailing_empty_row()
         self._scroll_into_view(row)
+        self._notify_change()
 
     def remove(self, client: Window) -> Window | None:
         row_index, row = self._find_row(client)
@@ -136,6 +151,7 @@ class Scrolling(Layout):
                 self.active_row_index = len(self.rows) - 1
         self._ensure_trailing_empty_row()
         self._scroll_into_view(self.rows[self.active_row_index])
+        self._notify_change()
         return self._focused_window()
 
     def layout(self, windows, screen_rect: ScreenRect) -> None:
@@ -194,6 +210,7 @@ class Scrolling(Layout):
         for row in self.rows:
             if row.columns:
                 self.group.focus(row.columns[0].window, True)
+                self._notify_change()
                 return
 
     @expose_command()
@@ -202,6 +219,7 @@ class Scrolling(Layout):
         for row in reversed(self.rows):
             if row.columns:
                 self.group.focus(row.columns[-1].window, True)
+                self._notify_change()
                 return
 
     def focus_next(self, win: Window) -> Window | None:
@@ -230,6 +248,7 @@ class Scrolling(Layout):
             return
         nxt = self.focus_next(current.window) or row.columns[0].window
         self.group.focus(nxt, True)
+        self._notify_change()
 
     @expose_command()
     def previous(self) -> None:
@@ -239,6 +258,7 @@ class Scrolling(Layout):
             return
         prev = self.focus_previous(current.window) or row.columns[-1].window
         self.group.focus(prev, True)
+        self._notify_change()
 
     @expose_command()
     def info(self) -> dict:
@@ -258,6 +278,7 @@ class Scrolling(Layout):
             row.active_index -= 1
             self._scroll_into_view(row)
             self.group.focus(row.active_column.window, True)
+            self._notify_change()
 
     @expose_command()
     def right(self) -> None:
@@ -266,6 +287,7 @@ class Scrolling(Layout):
             row.active_index += 1
             self._scroll_into_view(row)
             self.group.focus(row.active_column.window, True)
+            self._notify_change()
 
     # -- Row switching --------------------------------------------------
 
@@ -300,6 +322,7 @@ class Scrolling(Layout):
             # accepted UX rough edge -- fixing it would mean reaching into
             # qtile's focus model, which is out of scope here.
             self.group.layout_all()
+        self._notify_change()
 
     @expose_command()
     def shuffle_up(self) -> None:
@@ -338,6 +361,7 @@ class Scrolling(Layout):
             col.pre_maximize_fraction = None
             self._scroll_into_view(row)
             self.group.layout_all()
+            self._notify_change()
 
     @expose_command()
     def shrink_width(self) -> None:
@@ -351,6 +375,7 @@ class Scrolling(Layout):
             col.pre_maximize_fraction = None
             self._scroll_into_view(row)
             self.group.layout_all()
+            self._notify_change()
 
     @expose_command()
     def reset_width(self) -> None:
@@ -362,6 +387,7 @@ class Scrolling(Layout):
         col.pre_maximize_fraction = None
         self._scroll_into_view(row)
         self.group.layout_all()
+        self._notify_change()
 
     @expose_command()
     def maximize(self) -> None:
@@ -379,6 +405,7 @@ class Scrolling(Layout):
             col.pre_maximize_fraction = None
         self._scroll_into_view(row)
         self.group.layout_all()
+        self._notify_change()
 
     @expose_command()
     def normalize(self) -> None:
@@ -389,6 +416,7 @@ class Scrolling(Layout):
                 col.pre_maximize_fraction = None
             self._scroll_into_view(row)
         self.group.layout_all()
+        self._notify_change()
 
     # -- Shuffle within row -------------------------------------------------
 
@@ -401,6 +429,7 @@ class Scrolling(Layout):
             row.active_index -= 1
             self._scroll_into_view(row)
             self.group.layout_all()
+            self._notify_change()
 
     @expose_command()
     def shuffle_right(self) -> None:
@@ -411,6 +440,7 @@ class Scrolling(Layout):
             row.active_index += 1
             self._scroll_into_view(row)
             self.group.layout_all()
+            self._notify_change()
 
     # -- Move across rows ---------------------------------------------------
 
@@ -445,3 +475,4 @@ class Scrolling(Layout):
         self._ensure_trailing_empty_row()
         self._scroll_into_view(self.rows[self.active_row_index])
         self.group.focus(col.window, True)
+        self._notify_change()
