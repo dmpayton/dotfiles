@@ -48,7 +48,16 @@ def _format_line(line: str, is_header: bool, highlight_day: int | None) -> str:
     return ''.join(out).rstrip()
 
 
-def format_calendar_body(
+def format_month_title(month: int, year: int) -> str:
+    cal_output = subprocess.check_output(
+        ['cal', str(month), str(year)], text=True,
+    )
+    lines = cal_output.splitlines()
+    title = lines[0].strip() if lines else ''
+    return f'<span foreground="{MONTH_COLOR}"><big><b>{title}</b></big></span>'
+
+
+def format_calendar_grid(
     month: int | None = None,
     year: int | None = None,
     today: datetime.date | None = None,
@@ -70,19 +79,16 @@ def format_calendar_body(
     if not lines:
         return ''
 
-    title, lines = lines[0].strip(), lines[1:]
+    lines = lines[1:]
 
     is_current_month = (month, year) == (today.month, today.year)
     highlight_day = today.day if is_current_month else None
 
-    body = '\n'.join(
+    grid = '\n'.join(
         _format_line(line, is_header=(i == 0), highlight_day=highlight_day)
         for i, line in enumerate(lines)
     )
-    body = f'<span font_desc="{MONO_FONT}">{body}</span>'
-    title = f'<span foreground="{MONTH_COLOR}"><big><b>{title}</b></big></span>'
-
-    return f'{title}\n\n{body}'
+    return f'<span font_desc="{MONO_FONT}">{grid}</span>'
 
 
 POPUP_WIDTH = 230
