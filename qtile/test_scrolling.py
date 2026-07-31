@@ -361,3 +361,87 @@ def test_move_down_from_trailing_empty_row_is_noop():
     layout.move_down()
     assert layout.active_row_index == 1
     assert layout.rows[0].columns[0].window.name == "a"
+
+
+def test_next_and_previous_are_exposed_commands():
+    layout = scrolling.ScrollingRows()
+    commands = layout.commands()
+    assert "next" in commands
+    assert "previous" in commands
+
+
+def test_configure_hides_columns_fully_off_screen():
+    layout = make_layout()
+    windows = [FakeWindow(str(i)) for i in range(4)]
+    for w in windows:
+        layout.add_client(w)
+        render(layout, windows)
+    layout.focus(windows[0])
+    render(layout, windows)
+    layout.right()
+    layout.right()
+    render(layout, windows)
+    # Each column is 600px wide on a 1200px screen; after scrolling to
+    # active index 2, x_offset == 600, so window "0" (spanning -600..0)
+    # is scrolled fully out of view to the left, while "3" (spanning
+    # 1200..1800) is fully out of view to the right.
+    assert windows[0].hidden is True
+    assert windows[3].hidden is True
+    assert windows[1].hidden is False
+    assert windows[2].hidden is False
+    for w in (windows[1], windows[2]):
+        assert w.x >= 0
+        assert w.x + w.width + layout.border_width * 2 <= SCREEN.width
+
+
+def test_remove_non_focused_column_does_not_shift_active_index():
+    layout = make_layout()
+    a, b, c = FakeWindow("a"), FakeWindow("b"), FakeWindow("c")
+    for w in (a, b, c):
+        layout.add_client(w)
+    layout.focus(c)
+    row = layout.rows[0]
+    assert row.active_column.window is c
+    layout.remove(a)
+    assert [col.window.name for col in row.columns] == ["b", "c"]
+    assert row.active_column.window is c
+
+
+def test_remove_column_before_active_shifts_active_index_down():
+    layout = make_layout()
+    a, b, c = FakeWindow("a"), FakeWindow("b"), FakeWindow("c")
+    for w in (a, b, c):
+        layout.add_client(w)
+    layout.focus(c)
+    row = layout.rows[0]
+    layout.remove(a)
+    assert row.active_index == 1
+    assert row.active_column.window is c
+
+
+def test_x_offset_clamps_down_when_row_content_shrinks():
+    layout = make_layout()
+    windows = [FakeWindow(str(i)) for i in range(4)]
+    for w in windows:
+        layout.add_client(w)
+        render(layout, windows)
+    layout.focus(windows[0])
+    render(layout, windows)
+    layout.right()
+    layout.right()
+    layout.right()
+    render(layout, windows)
+    row = layout.rows[0]
+    assert row.x_offset > 0
+    # Shrink every column so total row width drops well below screen width
+    # (4 columns * 0.2 * 1200 = 960px < 1200px screen width).
+    for col in row.columns:
+        col.width_fraction = 0.2
+    remaining = [w for w in windows if row.index_of(w) is not None]
+    layout._scroll_into_view(row)
+    render(layout, remaining)
+    assert row.x_offset == 0
+    for w in remaining:
+        assert w.hidden is False
+        assert w.x >= 0
+        assert w.x + w.width + layout.border_width * 2 <= SCREEN.width

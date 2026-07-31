@@ -93,6 +93,11 @@ class ScrollingRows(Layout):
             row.x_offset = left
         elif right > row.x_offset + screen_width:
             row.x_offset = right - screen_width
+        total_width = sum(c.pixel_width(screen_width) for c in row.columns)
+        if total_width > screen_width:
+            row.x_offset = max(0, min(row.x_offset, total_width - screen_width))
+        else:
+            row.x_offset = 0
 
     def _focused_window(self) -> Window | None:
         col = self.rows[self.active_row_index].active_column
@@ -116,7 +121,11 @@ class ScrollingRows(Layout):
         idx = row.index_of(client)
         del row.columns[idx]
         if row.columns:
-            row.active_index = min(idx, len(row.columns) - 1)
+            if idx < row.active_index:
+                row.active_index -= 1
+            elif idx == row.active_index:
+                row.active_index = min(idx, len(row.columns) - 1)
+            # idx > row.active_index: active_index unchanged
         elif row_index != len(self.rows) - 1:
             del self.rows[row_index]
             if self.active_row_index > row_index:
@@ -140,6 +149,9 @@ class ScrollingRows(Layout):
             + sum(c.pixel_width(screen_rect.width) for c in row.columns[:col_index])
         )
         width = row.columns[col_index].pixel_width(screen_rect.width)
+        if x + width <= screen_rect.x or x >= screen_rect.x + screen_rect.width:
+            client.hide()
+            return
         border_color = self.border_focus if client.has_focus else self.border_normal
         client.place(
             x,
@@ -190,6 +202,7 @@ class ScrollingRows(Layout):
             return row.columns[idx - 1].window
         return None
 
+    @expose_command()
     def next(self) -> None:
         row = self.rows[self.active_row_index]
         current = row.active_column
@@ -198,6 +211,7 @@ class ScrollingRows(Layout):
         nxt = self.focus_next(current.window) or row.columns[0].window
         self.group.focus(nxt, True)
 
+    @expose_command()
     def previous(self) -> None:
         row = self.rows[self.active_row_index]
         current = row.active_column
@@ -256,6 +270,15 @@ class ScrollingRows(Layout):
             self._scroll_into_view(row)
             self.group.focus(row.active_column.window, True)
         else:
+            # Landing on the trailing empty row leaves no window to focus.
+            # `group.focus(None)` is a no-op in real qtile (it short-circuits
+            # on a falsy `win`), so `group.current_window` keeps pointing at
+            # whatever was focused before, even though configure() will hide
+            # that window's row on this relayout. X input focus can therefore
+            # end up directed at a hidden window until the user opens a new
+            # window or scrolls back to a non-empty row. This is a known,
+            # accepted UX rough edge -- fixing it would mean reaching into
+            # qtile's focus model, which is out of scope here.
             self.group.layout_all()
 
     # -- Width cycling ----------------------------------------------------
