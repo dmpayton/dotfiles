@@ -46,15 +46,18 @@ multiple actions.
 
 ## Live Updates
 
-Every state-mutating method on `Scrolling` already ends with a call to
-`self.group.layout_all()` — `left`/`right`/`up`/`down`,
-`grow_width`/`shrink_width`/`reset_width`/`normalize`,
-`shuffle_left`/`shuffle_right`/`shuffle_up`/`shuffle_down`,
-`move_up`/`move_down`, `maximize`, plus `add_client`/`remove` (roughly
-15 call sites). These are consolidated into one `self._relayout()`
-helper that calls `self.group.layout_all()` and then, if a change
-listener is registered, calls it — replacing each individual
-`self.group.layout_all()` call site with `self._relayout()`.
+Not every state-mutating command ends with `self.group.layout_all()` —
+`next`/`previous`/`left`/`right`/`focus_first`/`focus_last` and
+`move_up`/`move_down` (via `_move_to_row`) instead call
+`self.group.focus(...)`, relying on qtile's own focus machinery to
+trigger the relayout as a side effect. Wrapping only the
+`layout_all()` call sites would silently miss updates on plain
+navigation — the most common reason to have the minimap open. So
+instead of consolidating `layout_all()` calls specifically, every
+state-mutating `@expose_command()` method (all ~19 of them, plus
+`add_client`/`remove`) gets one explicit `self._notify_change()` call
+added at its end, regardless of whether that method happens to call
+`layout_all()`, `group.focus()`, or neither.
 
 `Scrolling` gains two small public methods so the popup module can hook
 in without reaching into a private attribute directly:
@@ -145,7 +148,7 @@ connection:
   structure/geometry, real X interaction stays manual-verify-only via
   Xephyr.
 - `Scrolling.set_change_listener`/`clear_change_listener` and the
-  `_relayout()` consolidation get direct unit tests in
+  `_notify_change()` call sites get direct unit tests in
   `test_scrolling.py`: registering a listener and calling any
   state-mutating command invokes it exactly once; clearing it stops
   further invocations.
