@@ -1,0 +1,216 @@
+from __future__ import annotations
+
+from libqtile.backend.base import Window
+from libqtile.command.base import expose_command
+from libqtile.config import ScreenRect
+from libqtile.layout.base import Layout
+
+WIDTH_PRESETS = [1 / 3, 1 / 2, 2 / 3, 1.0]
+DEFAULT_WIDTH_FRACTION = 0.5
+
+
+class Column:
+    """A single window and the fraction of screen width it occupies."""
+
+    def __init__(self, window: Window, width_fraction: float = DEFAULT_WIDTH_FRACTION) -> None:
+        self.window = window
+        self.width_fraction = width_fraction
+
+    def pixel_width(self, screen_width: int) -> int:
+        return round(self.width_fraction * screen_width)
+
+
+class Row:
+    """An ordered list of Columns, scrolled horizontally as a unit."""
+
+    def __init__(self) -> None:
+        self.columns: list[Column] = []
+        self.active_index: int = 0
+        self.x_offset: int = 0
+
+    def __len__(self) -> int:
+        return len(self.columns)
+
+    @property
+    def active_column(self) -> Column | None:
+        if not self.columns:
+            return None
+        return self.columns[self.active_index]
+
+    def index_of(self, window: Window) -> int | None:
+        for i, col in enumerate(self.columns):
+            if col.window is window:
+                return i
+        return None
+
+
+class ScrollingRows(Layout):
+    """Niri-style scrollable-tiling layout: horizontally scrolling rows,
+    switched vertically, with adjustable column widths."""
+
+    defaults = [
+        ("border_focus", "#0000ff", "Border colour(s) for the window when focused"),
+        ("border_normal", "#000000", "Border colour(s) for the window when not focused"),
+        ("border_width", 2, "Border width"),
+        ("margin", 0, "Margin of the layout (int or list of ints [N E S W])"),
+        ("default_width_fraction", DEFAULT_WIDTH_FRACTION, "Width fraction given to new columns"),
+        ("width_presets", WIDTH_PRESETS, "Ordered width fractions cycled by grow_width/shrink_width"),
+    ]
+
+    def __init__(self, **config) -> None:
+        Layout.__init__(self, **config)
+        self.add_defaults(ScrollingRows.defaults)
+        self.rows: list[Row] = [Row()]
+        self.active_row_index: int = 0
+        self._screen_rect: ScreenRect | None = None
+
+    def clone(self, group):
+        c = Layout.clone(self, group)
+        c.rows = [Row()]
+        c.active_row_index = 0
+        c._screen_rect = None
+        return c
+
+    def _find_row(self, window: Window):
+        for i, row in enumerate(self.rows):
+            if row.index_of(window) is not None:
+                return i, row
+        return None, None
+
+    def _ensure_trailing_empty_row(self) -> None:
+        if self.rows[-1].columns:
+            self.rows.append(Row())
+
+    def _scroll_into_view(self, row: Row) -> None:
+        if self._screen_rect is None or not row.columns:
+            row.x_offset = 0
+            return
+        screen_width = self._screen_rect.width
+        left = sum(c.pixel_width(screen_width) for c in row.columns[: row.active_index])
+        width = row.columns[row.active_index].pixel_width(screen_width)
+        right = left + width
+        if left < row.x_offset:
+            row.x_offset = left
+        elif right > row.x_offset + screen_width:
+            row.x_offset = right - screen_width
+
+    def _focused_window(self) -> Window | None:
+        col = self.rows[self.active_row_index].active_column
+        return col.window if col else None
+
+    # -- Layout API -------------------------------------------------------
+
+    def add_client(self, client: Window) -> None:
+        row = self.rows[self.active_row_index]
+        col = Column(client, self.default_width_fraction)
+        insert_at = row.active_index + 1 if row.columns else 0
+        row.columns.insert(insert_at, col)
+        row.active_index = insert_at
+        self._ensure_trailing_empty_row()
+        self._scroll_into_view(row)
+
+    def remove(self, client: Window) -> Window | None:
+        row_index, row = self._find_row(client)
+        if row is None:
+            return None
+        idx = row.index_of(client)
+        del row.columns[idx]
+        if row.columns:
+            row.active_index = min(idx, len(row.columns) - 1)
+        elif row_index != len(self.rows) - 1:
+            del self.rows[row_index]
+            if self.active_row_index > row_index:
+                self.active_row_index -= 1
+            elif self.active_row_index >= len(self.rows):
+                self.active_row_index = len(self.rows) - 1
+        self._ensure_trailing_empty_row()
+        self._scroll_into_view(self.rows[self.active_row_index])
+        return self._focused_window()
+
+    def configure(self, client: Window, screen_rect: ScreenRect) -> None:
+        self._screen_rect = screen_rect
+        row_index, row = self._find_row(client)
+        if row is None or row_index != self.active_row_index:
+            client.hide()
+            return
+        col_index = row.index_of(client)
+        x = (
+            screen_rect.x
+            - row.x_offset
+            + sum(c.pixel_width(screen_rect.width) for c in row.columns[:col_index])
+        )
+        width = row.columns[col_index].pixel_width(screen_rect.width)
+        border_color = self.border_focus if client.has_focus else self.border_normal
+        client.place(
+            x,
+            screen_rect.y,
+            width - self.border_width * 2,
+            screen_rect.height - self.border_width * 2,
+            self.border_width,
+            border_color,
+            margin=self.margin,
+        )
+        client.unhide()
+
+    def focus(self, client: Window) -> None:
+        row_index, row = self._find_row(client)
+        if row is None:
+            return
+        self.active_row_index = row_index
+        row.active_index = row.index_of(client)
+        self._scroll_into_view(row)
+
+    def focus_first(self) -> Window | None:
+        for row in self.rows:
+            if row.columns:
+                return row.columns[0].window
+        return None
+
+    def focus_last(self) -> Window | None:
+        for row in reversed(self.rows):
+            if row.columns:
+                return row.columns[-1].window
+        return None
+
+    def focus_next(self, win: Window) -> Window | None:
+        _, row = self._find_row(win)
+        if row is None:
+            return None
+        idx = row.index_of(win)
+        if idx + 1 < len(row.columns):
+            return row.columns[idx + 1].window
+        return None
+
+    def focus_previous(self, win: Window) -> Window | None:
+        _, row = self._find_row(win)
+        if row is None:
+            return None
+        idx = row.index_of(win)
+        if idx > 0:
+            return row.columns[idx - 1].window
+        return None
+
+    def next(self) -> None:
+        row = self.rows[self.active_row_index]
+        current = row.active_column
+        if current is None:
+            return
+        nxt = self.focus_next(current.window) or row.columns[0].window
+        self.group.focus(nxt, True)
+
+    def previous(self) -> None:
+        row = self.rows[self.active_row_index]
+        current = row.active_column
+        if current is None:
+            return
+        prev = self.focus_previous(current.window) or row.columns[-1].window
+        self.group.focus(prev, True)
+
+    @expose_command()
+    def info(self) -> dict:
+        d = Layout.info(self)
+        d.update(
+            rows=[[c.window.name for c in row.columns] for row in self.rows],
+            active_row=self.active_row_index,
+        )
+        return d

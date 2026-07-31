@@ -1,0 +1,137 @@
+from libqtile.config import ScreenRect
+
+import scrolling
+
+SCREEN = ScreenRect(0, 0, 1200, 800)
+
+
+class FakeWindow:
+    def __init__(self, name):
+        self.name = name
+        self.has_focus = False
+        self.hidden = None
+        self.x = self.y = self.width = self.height = self.borderwidth = None
+        self.bordercolor = None
+
+    def place(self, x, y, width, height, borderwidth, bordercolor, margin=None):
+        self.x, self.y, self.width, self.height = x, y, width, height
+        self.borderwidth, self.bordercolor = borderwidth, bordercolor
+
+    def hide(self):
+        self.hidden = True
+
+    def unhide(self):
+        self.hidden = False
+
+    def __repr__(self):
+        return f"FakeWindow({self.name!r})"
+
+
+class FakeGroup:
+    def __init__(self):
+        self.current_window = None
+        self.layout_all_calls = 0
+        self.layout = None
+
+    def focus(self, win, warp=True):
+        if self.layout:
+            self.layout.focus(win)
+        self.current_window = win
+        self.layout_all_calls += 1
+
+    def layout_all(self):
+        self.layout_all_calls += 1
+
+
+def make_layout():
+    layout = scrolling.ScrollingRows()
+    fake_group = FakeGroup()
+    layout._group = fake_group
+    fake_group.layout = layout
+    return layout
+
+
+def render(layout, windows, screen_rect=SCREEN):
+    layout.layout(windows, screen_rect)
+
+
+def all_windows(layout):
+    return [c.window for row in layout.rows for c in row.columns]
+
+
+def test_add_client_places_window_at_default_width():
+    layout = make_layout()
+    win = FakeWindow("one")
+    layout.add_client(win)
+    render(layout, [win])
+    assert win.hidden is False
+    assert win.x == 0
+    assert win.width == round(0.5 * 1200) - layout.border_width * 2
+
+
+def test_new_window_inserts_after_focused_column():
+    layout = make_layout()
+    one, two, three = FakeWindow("one"), FakeWindow("two"), FakeWindow("three")
+    layout.add_client(one)
+    layout.add_client(two)
+    layout.focus(one)
+    layout.add_client(three)
+    row = layout.rows[0]
+    assert [c.window.name for c in row.columns] == ["one", "three", "two"]
+    assert row.active_column.window is three
+
+
+def test_rows_always_have_one_trailing_empty_row():
+    layout = make_layout()
+    win = FakeWindow("one")
+    layout.add_client(win)
+    assert len(layout.rows) == 2
+    assert layout.rows[-1].columns == []
+
+
+def test_remove_last_window_in_non_trailing_row_prunes_it():
+    layout = make_layout()
+    a, b = FakeWindow("a"), FakeWindow("b")
+    layout.add_client(a)
+    layout.active_row_index = 1
+    layout.add_client(b)
+    layout.active_row_index = 0
+    layout.remove(a)
+    assert len(layout.rows) == 2
+    assert [c.window.name for c in layout.rows[0].columns] == ["b"]
+    assert layout.rows[1].columns == []
+    assert layout.active_row_index == 0
+
+
+def test_focus_next_and_previous_do_not_wrap():
+    layout = make_layout()
+    one, two = FakeWindow("one"), FakeWindow("two")
+    layout.add_client(one)
+    layout.add_client(two)
+    assert layout.focus_next(two) is None
+    assert layout.focus_previous(one) is None
+    assert layout.focus_next(one) is two
+    assert layout.focus_previous(two) is one
+
+
+def test_next_and_previous_focus_group():
+    layout = make_layout()
+    one, two = FakeWindow("one"), FakeWindow("two")
+    layout.add_client(one)
+    layout.add_client(two)
+    layout.focus(one)
+    layout.next()
+    assert layout._group.current_window is two
+    layout.previous()
+    assert layout._group.current_window is one
+
+
+def test_configure_hides_windows_not_in_active_row():
+    layout = make_layout()
+    a, b = FakeWindow("a"), FakeWindow("b")
+    layout.add_client(a)
+    layout.active_row_index = 1
+    layout.add_client(b)
+    render(layout, all_windows(layout))
+    assert a.hidden is True
+    assert b.hidden is False
