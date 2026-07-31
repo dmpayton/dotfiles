@@ -31,13 +31,14 @@ class FakeGroup:
     def __init__(self):
         self.current_window = None
         self.layout_all_calls = 0
+        self.focus_calls = 0
         self.layout = None
 
     def focus(self, win, warp=True):
         if self.layout:
             self.layout.focus(win)
         self.current_window = win
-        self.layout_all_calls += 1
+        self.focus_calls += 1
 
     def layout_all(self):
         self.layout_all_calls += 1
@@ -204,10 +205,12 @@ def test_down_onto_trailing_empty_row_relayouts_without_focusing():
     layout = make_layout()
     a = FakeWindow("a")
     layout.add_client(a)
-    calls_before = layout._group.layout_all_calls
+    layout_all_calls_before = layout._group.layout_all_calls
+    focus_calls_before = layout._group.focus_calls
     layout.down()
     assert layout.active_row_index == 1
-    assert layout._group.layout_all_calls > calls_before
+    assert layout._group.layout_all_calls > layout_all_calls_before
+    assert layout._group.focus_calls == focus_calls_before
 
 
 def test_up_and_down_do_not_wrap_past_edges():
