@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 import subprocess
 
+from libqtile import hook
 from libqtile.lazy import lazy
 from qtile_extras.popup.toolkit import PopupGridLayout, PopupText
 
@@ -84,9 +85,11 @@ def format_calendar_body(
     return f'{title}\n\n{body}'
 
 
-POPUP_WIDTH = 260
-POPUP_HEIGHT = 260
+POPUP_WIDTH = 230
+POPUP_HEIGHT = 210
 MARGIN = 10
+X_OFFSET = -9
+Y_OFFSET = 47
 
 
 def _build_popup(qtile) -> PopupGridLayout:
@@ -102,6 +105,9 @@ def _build_popup(qtile) -> PopupGridLayout:
         background=theme['background'],
         border=theme['accent'],
         border_width=2,
+        # TEMPORARY: disable Escape-to-close so the popup only closes via
+        # a clock re-click, to hold it open for screenshots.
+        keymap={'close': []},
         controls=[
             PopupText(
                 text=text,
@@ -109,7 +115,7 @@ def _build_popup(qtile) -> PopupGridLayout:
                 row=0, col=0,
                 h_align='center',
                 v_align='top',
-                fontsize=12,
+                fontsize=16,
                 foreground=theme['foreground'],
                 # Force this control focusable so the popup grabs keyboard
                 # focus (PopupGridLayout only wires up Escape/keyboard
@@ -126,7 +132,11 @@ def _build_popup(qtile) -> PopupGridLayout:
 def make_show_calendar():
     """Build the clock-click callback. Toggle behaviour: if a popup from a
     previous call is still open, closes it instead of opening a second
-    one (mirrors layout_help.make_show_layout_help)."""
+    one (mirrors layout_help.make_show_layout_help).
+
+    TEMPORARY: click-outside/focus-change and Escape are disabled below so
+    the popup only closes via a clock re-click, to hold it open for
+    screenshots while the design is finalized."""
     state: dict[str, PopupGridLayout | None] = {'popup': None}
 
     @lazy.function
@@ -139,6 +149,11 @@ def make_show_calendar():
 
         popup = _build_popup(qtile)
         state['popup'] = popup
-        popup.show(relative_to=3, relative_to_bar=True)
+        popup.show(x=X_OFFSET, y=Y_OFFSET, relative_to=3, relative_to_bar=False)
+        # PopupGridLayout.show() subscribes client_focus/focus_change,
+        # which fire on ANY focus change (e.g. focus-follows-mouse from
+        # mouse_screen_focus.py) and close the popup. Undo that.
+        hook.unsubscribe.client_focus(popup.focus_change)
+        hook.unsubscribe.focus_change(popup.focus_change)
 
     return show_calendar
