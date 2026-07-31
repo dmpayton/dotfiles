@@ -301,3 +301,63 @@ def test_shuffle_stops_at_row_edges():
     layout.focus(a)
     layout.shuffle_left()
     assert [col.window.name for col in layout.rows[0].columns] == ["a", "b"]
+
+
+def test_move_down_repacks_when_source_row_empties():
+    layout = make_layout()
+    a = FakeWindow("a")
+    layout.add_client(a)
+    layout.move_down()
+    assert layout.active_row_index == 0
+    assert [col.window.name for col in layout.rows[0].columns] == ["a"]
+    assert layout.rows[-1].columns == []
+    assert len(layout.rows) == 2
+    assert layout._group.current_window is a
+
+
+def test_move_down_to_existing_row_inserts_after_its_focused_column():
+    layout = make_layout()
+    a, b = FakeWindow("a"), FakeWindow("b")
+    layout.add_client(a)
+    layout.active_row_index = 1
+    layout.add_client(b)
+    layout.active_row_index = 0
+    layout.move_down()
+    assert layout.active_row_index == 0
+    assert [col.window.name for col in layout.rows[0].columns] == ["b", "a"]
+    assert layout.rows[-1].columns == []
+    assert len(layout.rows) == 2
+    assert layout._group.current_window is a
+
+
+def test_move_up_relocates_window_to_row_above():
+    layout = make_layout()
+    a, b = FakeWindow("a"), FakeWindow("b")
+    layout.add_client(a)
+    layout.active_row_index = 1
+    layout.add_client(b)
+    layout.move_up()
+    assert layout.active_row_index == 0
+    assert [col.window.name for col in layout.rows[0].columns] == ["a", "b"]
+    assert layout.rows[-1].columns == []
+    assert len(layout.rows) == 2
+    assert layout._group.current_window is b
+
+
+def test_move_up_at_top_row_is_noop():
+    layout = make_layout()
+    a = FakeWindow("a")
+    layout.add_client(a)
+    layout.move_up()
+    assert layout.active_row_index == 0
+    assert [col.window.name for col in layout.rows[0].columns] == ["a"]
+
+
+def test_move_down_from_trailing_empty_row_is_noop():
+    layout = make_layout()
+    a = FakeWindow("a")
+    layout.add_client(a)
+    layout.active_row_index = 1
+    layout.move_down()
+    assert layout.active_row_index == 1
+    assert layout.rows[0].columns[0].window.name == "a"

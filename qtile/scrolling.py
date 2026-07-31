@@ -315,3 +315,37 @@ class ScrollingRows(Layout):
             row.active_index += 1
             self._scroll_into_view(row)
             self.group.layout_all()
+
+    # -- Move across rows ---------------------------------------------------
+
+    @expose_command()
+    def move_up(self) -> None:
+        self._move_to_row(self.active_row_index - 1)
+
+    @expose_command()
+    def move_down(self) -> None:
+        self._move_to_row(self.active_row_index + 1)
+
+    def _move_to_row(self, target_index: int) -> None:
+        if target_index < 0 or target_index >= len(self.rows):
+            return
+        source_index = self.active_row_index
+        source_row = self.rows[source_index]
+        col = source_row.active_column
+        if col is None:
+            return
+        del source_row.columns[source_row.active_index]
+        target_row = self.rows[target_index]
+        insert_at = target_row.active_index + 1 if target_row.columns else 0
+        target_row.columns.insert(insert_at, col)
+        target_row.active_index = insert_at
+        if source_row.columns:
+            source_row.active_index = min(source_row.active_index, len(source_row.columns) - 1)
+        elif source_index != len(self.rows) - 1:
+            del self.rows[source_index]
+            if target_index > source_index:
+                target_index -= 1
+        self.active_row_index = target_index
+        self._ensure_trailing_empty_row()
+        self._scroll_into_view(self.rows[self.active_row_index])
+        self.group.focus(col.window, True)
