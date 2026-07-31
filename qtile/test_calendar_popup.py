@@ -61,3 +61,90 @@ def test_grid_defaults_to_current_month_and_real_cal_when_not_supplied():
     # without asserting exact day layout (which is date-dependent by design).
     grid = calendar_popup.format_calendar_grid()
     assert '<span font_desc="monospace">' in grid
+
+
+def test_build_popup_constructs_grid_with_correct_structure():
+    """Test that _build_popup creates a PopupGridLayout with expected structure.
+    Catches regressions where rows/cols or control count might be accidentally
+    changed."""
+    popup = calendar_popup._build_popup(None)
+    assert popup.rows == 2
+    assert popup.cols == 7
+    assert len(popup.controls) == 6
+
+
+def test_build_popup_controls_are_named_for_update_controls():
+    """update_controls() targets controls by name -- the title and body
+    controls must be individually addressable so paging can redraw them
+    without touching the arrow controls."""
+    popup = calendar_popup._build_popup(None)
+    names = {c.name for c in popup.controls}
+    assert names == {
+        'prev_year', 'prev_month', 'title', 'next_month', 'next_year', 'body',
+    }
+
+
+def test_build_popup_arrow_controls_have_click_callbacks():
+    popup = calendar_popup._build_popup(None)
+    by_name = {c.name: c for c in popup.controls}
+    for name in ('prev_year', 'prev_month', 'next_month', 'next_year'):
+        assert 'Button1' in by_name[name].mouse_callbacks
+
+    # markup=True allows HTML span tags for colors to render correctly
+    assert by_name['title'].markup is True
+    assert by_name['body'].markup is True
+
+
+def test_build_popup_title_and_body_show_the_current_month_by_default():
+    popup = calendar_popup._build_popup(None)
+    by_name = {c.name: c for c in popup.controls}
+    today = datetime.date.today()
+    assert calendar_popup.format_month_title(today.month, today.year) == by_name['title'].text
+    assert by_name['body'].text == calendar_popup.format_calendar_grid(
+        today.month, today.year, today=today,
+    )
+
+
+def test_page_updates_title_and_body_controls():
+    popup = calendar_popup._build_popup(None)
+    by_name = {c.name: c for c in popup.controls}
+    today = datetime.date.today()
+
+    popup._page(delta_months=1)
+
+    next_month = today.month + 1 if today.month < 12 else 1
+    next_year = today.year if today.month < 12 else today.year + 1
+    assert calendar_popup.format_month_title(next_month, next_year) == by_name['title'].text
+
+
+def test_page_steps_a_year_and_keeps_the_month():
+    popup = calendar_popup._build_popup(None)
+    by_name = {c.name: c for c in popup.controls}
+    today = datetime.date.today()
+
+    popup._page(delta_years=1)
+
+    assert calendar_popup.format_month_title(today.month, today.year + 1) == by_name['title'].text
+
+
+def test_page_rolls_over_december_to_january_of_the_next_year():
+    popup = calendar_popup._build_popup(None)
+    by_name = {c.name: c for c in popup.controls}
+
+    # Force a known starting point regardless of the real current date.
+    popup._page(delta_months=(12 - datetime.date.today().month) + 12)
+    assert 'December' in by_name['title'].text
+
+    popup._page(delta_months=1)
+    assert 'January' in by_name['title'].text
+
+
+def test_page_rolls_under_january_to_december_of_the_previous_year():
+    popup = calendar_popup._build_popup(None)
+    by_name = {c.name: c for c in popup.controls}
+
+    popup._page(delta_months=(1 - datetime.date.today().month))
+    assert 'January' in by_name['title'].text
+
+    popup._page(delta_months=-1)
+    assert 'December' in by_name['title'].text

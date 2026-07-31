@@ -97,14 +97,63 @@ MARGIN = 10
 X_OFFSET = -9
 Y_OFFSET = 47
 
+ARROW_FONTSIZE = 16
+TITLE_FONTSIZE = 16
+GRID_FONTSIZE = 16
+
+PREV_YEAR_LABEL = '«'  # «
+PREV_MONTH_LABEL = '‹'  # ‹
+NEXT_MONTH_LABEL = '›'  # ›
+NEXT_YEAR_LABEL = '»'  # »
+
 
 def _build_popup(qtile) -> PopupGridLayout:
-    text = format_calendar_body()
+    today = datetime.date.today()
+    state = {'month': today.month, 'year': today.year, 'today': today}
 
-    return PopupGridLayout(
+    def _page(delta_months: int = 0, delta_years: int = 0) -> None:
+        total = (state['year'] * 12 + (state['month'] - 1)) + delta_months + delta_years * 12
+        year, month0 = divmod(total, 12)
+        state['month'] = month0 + 1
+        state['year'] = year
+        title_text = format_month_title(state['month'], state['year'])
+        body_text = format_calendar_grid(state['month'], state['year'], today=state['today'])
+        if popup.configured:
+            popup.update_controls(title=title_text, body=body_text)
+        else:
+            # popup.update_controls() assigns via the PopupText.text
+            # property setter, which writes through to a Pango layout that
+            # only exists after the popup has been configured against a
+            # real X connection (i.e. after popup.show()). Before that
+            # (e.g. in tests constructing with qtile=None, or if _page is
+            # somehow invoked pre-show), fall back to setting the
+            # underlying attribute directly -- mirroring what PopupText
+            # itself does in __init__.
+            by_name = {c.name: c for c in popup.controls}
+            by_name['title']._text = title_text
+            by_name['body']._text = body_text
+
+    def _arrow_callback(delta_months: int = 0, delta_years: int = 0):
+        return lambda: _page(delta_months=delta_months, delta_years=delta_years)
+
+    def _arrow(text, name, col, callback):
+        return PopupText(
+            text=text,
+            name=name,
+            markup=True,
+            row=0, col=col,
+            h_align='center',
+            v_align='top',
+            fontsize=ARROW_FONTSIZE,
+            foreground=theme['foreground'],
+            highlight=theme['background'],
+            mouse_callbacks={'Button1': callback},
+        )
+
+    popup = PopupGridLayout(
         qtile,
-        rows=1,
-        cols=1,
+        rows=2,
+        cols=7,
         width=POPUP_WIDTH,
         height=POPUP_HEIGHT,
         margin=MARGIN,
@@ -115,13 +164,16 @@ def _build_popup(qtile) -> PopupGridLayout:
         # a clock re-click, to hold it open for screenshots.
         keymap={'close': []},
         controls=[
+            _arrow(PREV_YEAR_LABEL, 'prev_year', 0, _arrow_callback(delta_years=-1)),
+            _arrow(PREV_MONTH_LABEL, 'prev_month', 1, _arrow_callback(delta_months=-1)),
             PopupText(
-                text=text,
+                text=format_month_title(state['month'], state['year']),
+                name='title',
                 markup=True,
-                row=0, col=0,
+                row=0, col=2, col_span=3,
                 h_align='center',
                 v_align='top',
-                fontsize=16,
+                fontsize=TITLE_FONTSIZE,
                 foreground=theme['foreground'],
                 # Force this control focusable so the popup grabs keyboard
                 # focus (PopupGridLayout only wires up Escape/keyboard
@@ -131,8 +183,24 @@ def _build_popup(qtile) -> PopupGridLayout:
                 can_focus=True,
                 highlight=theme['background'],
             ),
+            _arrow(NEXT_MONTH_LABEL, 'next_month', 5, _arrow_callback(delta_months=1)),
+            _arrow(NEXT_YEAR_LABEL, 'next_year', 6, _arrow_callback(delta_years=1)),
+            PopupText(
+                text=format_calendar_grid(state['month'], state['year'], today=state['today']),
+                name='body',
+                markup=True,
+                row=1, col=0, col_span=7,
+                h_align='center',
+                v_align='top',
+                fontsize=GRID_FONTSIZE,
+                foreground=theme['foreground'],
+                can_focus=True,
+                highlight=theme['background'],
+            ),
         ],
     )
+    popup._page = _page
+    return popup
 
 
 def make_show_calendar():
