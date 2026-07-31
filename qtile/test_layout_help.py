@@ -72,7 +72,8 @@ def test_build_popup_row_count_for_populated_bindings():
     layout = ScrollingRowsStub(['left', 'right'])
     bindings = [('mod+h', 'left'), ('mod+l', 'right')]
     popup = _build_popup(None, layout, bindings)
-    assert popup.rows == len(bindings) + 1
+    # title + one "Focus" category header + 2 bindings
+    assert popup.rows == 4
 
 
 def test_build_popup_empty_state_fallback():
@@ -80,3 +81,42 @@ def test_build_popup_empty_state_fallback():
     popup = _build_popup(None, layout, [])
     assert popup.rows == 2
     assert popup.controls[1].text == 'No layout-specific bindings.'
+
+
+def test_build_popup_groups_bindings_by_category():
+    layout = ScrollingRowsStub(['left', 'shuffle_left', 'grow_width'])
+    bindings = [
+        ('mod+shift+h', 'shuffle_left'),
+        ('mod+equal', 'grow_width'),
+        ('mod+h', 'left'),
+    ]
+    popup = _build_popup(None, layout, bindings)
+    texts = [c.text for c in popup.controls]
+    assert texts == [
+        'ScrollingRowsStub',
+        'FOCUS',
+        f'{"mod+h":<20}left',
+        'MOVE / REORDER',
+        f'{"mod+shift+h":<20}shuffle_left',
+        'RESIZE',
+        f'{"mod+equal":<20}grow_width',
+    ]
+    assert popup.rows == len(texts)
+
+
+def test_build_popup_omits_empty_categories():
+    layout = ScrollingRowsStub(['grow_width'])
+    bindings = [('mod+equal', 'grow_width')]
+    popup = _build_popup(None, layout, bindings)
+    texts = [c.text for c in popup.controls]
+    assert texts == ['ScrollingRowsStub', 'RESIZE', f'{"mod+equal":<20}grow_width']
+    assert 'FOCUS' not in texts
+    assert 'MOVE / REORDER' not in texts
+
+
+def test_build_popup_unmapped_command_falls_to_other():
+    layout = ScrollingRowsStub(['some_future_command'])
+    bindings = [('mod+z', 'some_future_command')]
+    popup = _build_popup(None, layout, bindings)
+    texts = [c.text for c in popup.controls]
+    assert texts == ['ScrollingRowsStub', 'OTHER', f'{"mod+z":<20}some_future_command']

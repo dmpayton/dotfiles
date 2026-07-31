@@ -29,6 +29,53 @@ def scan_layout_keys(keys: list[Key]) -> list[tuple[str, str]]:
     return pairs
 
 
+COMMAND_CATEGORIES: dict[str, str] = {
+    'left': 'Focus',
+    'right': 'Focus',
+    'up': 'Focus',
+    'down': 'Focus',
+    'next': 'Focus',
+    'previous': 'Focus',
+
+    'shuffle_left': 'Move / Reorder',
+    'shuffle_right': 'Move / Reorder',
+    'shuffle_up': 'Move / Reorder',
+    'shuffle_down': 'Move / Reorder',
+    'move_up': 'Move / Reorder',
+    'move_down': 'Move / Reorder',
+
+    'grow_width': 'Resize',
+    'shrink_width': 'Resize',
+    'reset_width': 'Resize',
+    'grow': 'Resize',
+    'shrink': 'Resize',
+    'increase_ratio': 'Resize',
+    'decrease_ratio': 'Resize',
+    'increase_nmaster': 'Resize',
+    'decrease_nmaster': 'Resize',
+    'maximize': 'Resize',
+    'normalize': 'Resize',
+
+    'add': 'Structure',
+    'delete': 'Structure',
+}
+
+CATEGORY_ORDER = ['Focus', 'Move / Reorder', 'Resize', 'Structure', 'Other']
+
+
+def _group_by_category(
+    bindings: list[tuple[str, str]],
+) -> list[tuple[str, list[tuple[str, str]]]]:
+    """Group (combo, name) pairs by category, preserving each pair's
+    original order within its category and CATEGORY_ORDER across
+    categories. Categories with no bindings are omitted."""
+    groups: dict[str, list[tuple[str, str]]] = {cat: [] for cat in CATEGORY_ORDER}
+    for combo, name in bindings:
+        category = COMMAND_CATEGORIES.get(name, 'Other')
+        groups[category].append((combo, name))
+    return [(cat, items) for cat, items in groups.items() if items]
+
+
 ROW_HEIGHT = 26
 MARGIN = 10
 POPUP_WIDTH = 420
@@ -36,7 +83,7 @@ POPUP_WIDTH = 420
 
 def _build_popup(qtile, layout, bindings: list[tuple[str, str]]) -> PopupGridLayout:
     title = type(layout).__name__
-    rows = 1 + max(len(bindings), 1)
+    grouped = _group_by_category(bindings)
 
     controls = [
         PopupText(
@@ -54,28 +101,44 @@ def _build_popup(qtile, layout, bindings: list[tuple[str, str]]) -> PopupGridLay
         ),
     ]
 
-    if bindings:
-        for i, (combo, name) in enumerate(bindings, start=1):
+    row = 1
+    if grouped:
+        for category, items in grouped:
             controls.append(
                 PopupText(
-                    text=f'{combo:<20}{name}',
-                    row=i, col=0,
+                    text=category.upper(),
+                    row=row, col=0,
                     h_align='left',
-                    fontsize=12,
-                    font='monospace',
-                    foreground=theme['foreground'],
+                    fontsize=11,
+                    foreground=theme['accent'],
                 )
             )
+            row += 1
+            for combo, name in items:
+                controls.append(
+                    PopupText(
+                        text=f'{combo:<20}{name}',
+                        row=row, col=0,
+                        h_align='left',
+                        fontsize=12,
+                        font='monospace',
+                        foreground=theme['foreground'],
+                    )
+                )
+                row += 1
     else:
         controls.append(
             PopupText(
                 text='No layout-specific bindings.',
-                row=1, col=0,
+                row=row, col=0,
                 h_align='center',
                 fontsize=12,
                 foreground=theme['foreground'],
             )
         )
+        row += 1
+
+    rows = row
 
     return PopupGridLayout(
         qtile,
