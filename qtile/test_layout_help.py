@@ -2,6 +2,19 @@ from libqtile.config import Key
 from libqtile.lazy import lazy
 
 import layout_help
+from layout_help import _build_popup
+
+
+class FakeLayout:
+    def __init__(self, commands):
+        self._commands = commands
+
+    def commands(self):
+        return self._commands
+
+
+class ScrollingRowsStub(FakeLayout):
+    pass
 
 
 def test_format_key_combo_substitutes_mod4_with_mod():
@@ -47,3 +60,23 @@ def test_filtering_by_layout_commands_selects_relevant_bindings():
     supported = {'left', 'right', 'up', 'down'}
     filtered = [(combo, name) for combo, name in pairs if name in supported]
     assert filtered == [('mod+h', 'left')]
+
+
+def test_build_popup_title_is_layout_class_name():
+    layout = ScrollingRowsStub([])
+    popup = _build_popup(None, layout, [])
+    assert popup.controls[0].text == 'ScrollingRowsStub'
+
+
+def test_build_popup_row_count_for_populated_bindings():
+    layout = ScrollingRowsStub(['left', 'right'])
+    bindings = [('mod+h', 'left'), ('mod+l', 'right')]
+    popup = _build_popup(None, layout, bindings)
+    assert popup.rows == len(bindings) + 1
+
+
+def test_build_popup_empty_state_fallback():
+    layout = ScrollingRowsStub([])
+    popup = _build_popup(None, layout, [])
+    assert popup.rows == 2
+    assert popup.controls[1].text == 'No layout-specific bindings.'

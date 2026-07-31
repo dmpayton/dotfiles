@@ -24,9 +24,8 @@ def scan_layout_keys(keys: list[Key]) -> list[tuple[str, str]]:
     for k in keys:
         combo = format_key_combo(k.modifiers, k.key)
         for cmd in k.commands:
-            call = cmd._call
-            if call.selectors == [('layout', None)]:
-                pairs.append((combo, call.name))
+            if cmd.selectors == [('layout', None)]:
+                pairs.append((combo, cmd.name))
     return pairs
 
 
@@ -63,6 +62,7 @@ def _build_popup(qtile, layout, bindings: list[tuple[str, str]]) -> PopupGridLay
                     row=i, col=0,
                     h_align='left',
                     fontsize=12,
+                    font='monospace',
                     foreground=theme['foreground'],
                 )
             )
