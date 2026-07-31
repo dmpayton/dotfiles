@@ -148,3 +148,48 @@ def test_page_rolls_under_january_to_december_of_the_previous_year():
 
     popup._page(delta_months=-1)
     assert 'December' in by_name['title'].text
+
+
+from libqtile.backend.x11.xkeysyms import keysyms
+
+
+def test_page_keys_map_to_expected_deltas():
+    assert calendar_popup.PAGE_KEYS[keysyms['comma']] == (-1, 0)
+    assert calendar_popup.PAGE_KEYS[keysyms['period']] == (1, 0)
+    assert calendar_popup.PAGE_KEYS[keysyms['less']] == (0, -1)
+    assert calendar_popup.PAGE_KEYS[keysyms['greater']] == (0, 1)
+
+
+class _FakeWin:
+    def __init__(self):
+        self.calls = []
+
+    def process_key_press(self, keycode):
+        self.calls.append(keycode)
+
+
+class _FakePopup:
+    def __init__(self):
+        self.popup = type('_Inner', (), {})()
+        self.popup.win = _FakeWin()
+
+
+def test_wrap_key_press_pages_on_known_keys_without_calling_original():
+    fake_popup = _FakePopup()
+    page_calls = []
+
+    calendar_popup._wrap_key_press(fake_popup, lambda dm=0, dy=0: page_calls.append((dm, dy)))
+    fake_popup.popup.win.process_key_press(keysyms['comma'])
+
+    assert page_calls == [(-1, 0)]
+    assert fake_popup.popup.win.calls == []
+
+
+def test_wrap_key_press_falls_through_to_original_on_unknown_keys():
+    fake_popup = _FakePopup()
+    original = fake_popup.popup.win.process_key_press
+
+    calendar_popup._wrap_key_press(fake_popup, lambda dm=0, dy=0: None)
+    fake_popup.popup.win.process_key_press(keysyms['escape'])
+
+    assert original.__self__.calls == [keysyms['escape']]

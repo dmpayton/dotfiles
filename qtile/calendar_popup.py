@@ -4,6 +4,7 @@ import datetime
 import subprocess
 
 from libqtile import hook
+from libqtile.backend.x11.xkeysyms import keysyms
 from libqtile.lazy import lazy
 from qtile_extras.popup.toolkit import PopupGridLayout, PopupText
 
@@ -203,6 +204,33 @@ def _build_popup(qtile) -> PopupGridLayout:
     return popup
 
 
+PAGE_KEYS = {
+    keysyms['comma']: (-1, 0),
+    keysyms['period']: (1, 0),
+    keysyms['less']: (0, -1),
+    keysyms['greater']: (0, 1),
+}
+
+
+def _wrap_key_press(popup, page) -> None:
+    """Intercept comma/period/less/greater on the popup's own key handler
+    to page months/years, falling through to the original handler (Tab/
+    Escape/click-to-select navigation) for every other key. Only affects
+    key presses while this popup owns X input focus -- never registered
+    as a global qtile Key() binding, so it can't swallow typing anywhere
+    else."""
+    original = popup.popup.win.process_key_press
+
+    def process_key_press(keycode):
+        delta = PAGE_KEYS.get(keycode)
+        if delta is not None:
+            page(*delta)
+            return
+        original(keycode)
+
+    popup.popup.win.process_key_press = process_key_press
+
+
 def make_show_calendar():
     """Build the clock-click callback. Toggle behaviour: if a popup from a
     previous call is still open, closes it instead of opening a second
@@ -224,6 +252,7 @@ def make_show_calendar():
         popup = _build_popup(qtile)
         state['popup'] = popup
         popup.show(x=X_OFFSET, y=Y_OFFSET, relative_to=3, relative_to_bar=False)
+        _wrap_key_press(popup, popup._page)
         # PopupGridLayout.show() subscribes client_focus/focus_change,
         # which fire on ANY focus change (e.g. focus-follows-mouse from
         # mouse_screen_focus.py) and close the popup. Undo that.
