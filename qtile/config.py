@@ -8,7 +8,12 @@ from libqtile.config import Click, Drag, Group, Key, Match, Screen
 from libqtile.lazy import lazy
 
 from qtile_extras import widget
+from qtile_extras.widget.groupbox2 import GroupBoxRule
 
+from kitty_scaling import rescale_all_screens, spawn_scaled_terminal
+from mouse_screen_focus import start_screen_follows_mouse
+from screen_locks import enforce_screen_locks, load_screen_locks, make_lock_rule, toggle_screen_lock
+from screens import move_window_to_next_screen, move_window_to_prev_screen
 from sticky import toggle_sticky_windows
 from variables import *
 
@@ -20,6 +25,20 @@ from variables import *
 def autostart():
     subprocess.Popen([os.path.expanduser(autostart_file)])
     subprocess.Popen(['betterlockscreen', '-u', os.path.expanduser(wallpaper_file), '--fx', 'dimpixel', '--dim', '60'])
+
+
+hook.subscribe.setgroup(rescale_all_screens)
+hook.subscribe.setgroup(enforce_screen_locks)
+
+
+@hook.subscribe.startup
+def _start_screen_follows_mouse():
+    start_screen_follows_mouse()
+
+
+@hook.subscribe.startup
+def _load_screen_locks():
+    load_screen_locks()
 
 
 @lazy.function
@@ -102,26 +121,20 @@ class Widget(object):
     )
 
     groupbox = dict(
-        active=theme['foreground'],
-        inactive=theme['accent'],
-
-        this_screen_border=theme['accent'],
-        this_current_screen_border=theme['accent'],
-        other_screen_border=theme['disabled'],
-
-        urgent_alert_method='line',
-        urgent_text=theme['urgent'],
-        urgent_border=theme['urgent'],
-
-        highlight_method='line',
-        highlight_color=theme['background'],
-        # rounded=True,
-
-        # margin=-1,
-        # padding=50,
-        borderwidth=3,
-        disable_drag=True,
         invert_mouse_wheel=True,
+        rules=[
+            # locked groups get a border regardless of screen/focus state
+            make_lock_rule(theme.get('locked', theme['foreground'])),
+
+            # NB: qtile_extras' GroupBoxRule._match() never actually checks the
+            # `urgent` condition (a bug), so this is matched via `func` instead
+            GroupBoxRule(line_colour=theme['urgent'], line_width=3).when(func=lambda rule, box: box.urgent),
+            GroupBoxRule(line_colour=theme['accent'], line_width=3).when(screen=GroupBoxRule.SCREEN_THIS),
+            GroupBoxRule(line_colour=theme['disabled'], line_width=3).when(screen=GroupBoxRule.SCREEN_OTHER),
+
+            GroupBoxRule(text_colour=theme['foreground']).when(occupied=True),
+            GroupBoxRule(text_colour=theme['accent']).when(occupied=False),
+        ],
     )
 
     sep = dict(
@@ -148,8 +161,9 @@ keys = [
     # Window Controls
     Key([mod], 'w', lazy.window.kill()),
     Key([mod], 'f', lazy.window.toggle_floating()),
+    Key([mod, 'shift'], 'f', lazy.window.toggle_fullscreen()),
 
-    # Move window stack in current layout
+    # Move window within current layout's stack
     Key([mod, 'shift'], 'Up', lazy.layout.shuffle_up()),
     Key([mod, 'shift'], 'Down', lazy.layout.shuffle_down()),
 
@@ -166,10 +180,45 @@ keys = [
     Key([mod, 'shift'], 'Tab', lazy.layout.previous()),
 
     Key([mod, 'shift'], 's', toggle_sticky_windows()),
+    Key([mod, 'shift'], 'l', toggle_screen_lock()),
 
     # Switch focus to other screens
-    Key([mod, 'shift'], 'Left', lazy.to_screen(0)),
-    Key([mod, 'shift'], 'Right', lazy.to_screen(1)),
+    Key([mod, 'shift'], 'Left', lazy.prev_screen()),
+    Key([mod, 'shift'], 'Right', lazy.next_screen()),
+
+    # Move focused window to another screen
+    Key([mod, 'control'], 'Left', move_window_to_prev_screen()),
+    Key([mod, 'control'], 'Right', move_window_to_next_screen()),
+
+    # Layout ratio / master-pane size (Tile, RatioTile, MonadTall, MonadThreeCol)
+    Key([mod], 'equal', lazy.layout.increase_ratio(), lazy.layout.grow_main()),
+    Key([mod], 'minus', lazy.layout.decrease_ratio(), lazy.layout.shrink_main()),
+    Key([mod, 'shift'], 'equal', lazy.layout.increase_nmaster()),
+    Key([mod, 'shift'], 'minus', lazy.layout.decrease_nmaster()),
+    Key([mod], 'n', lazy.layout.normalize()),
+
+    # VerticalTile, MonadTall, MonadThreeCol: blow up the focused pane / adjust its share
+    Key([mod], 'm', lazy.layout.maximize()),
+    Key([mod, 'control'], 'Up', lazy.layout.grow()),
+    Key([mod, 'control'], 'Down', lazy.layout.shrink()),
+
+    # Matrix: change column count / Columns: move the whole column left-right
+    Key([mod, 'control'], 'bracketright', lazy.layout.add(), lazy.layout.swap_column_right()),
+    Key([mod, 'control'], 'bracketleft', lazy.layout.delete(), lazy.layout.swap_column_left()),
+
+    # Columns: move focused window to the column on either side
+    Key([mod], 'bracketleft', lazy.layout.shuffle_left()),
+    Key([mod], 'bracketright', lazy.layout.shuffle_right()),
+
+    # Columns: toggle the focused column between split (all windows visible,
+    # sharing the column's height) and stacked (one window shown at a time)
+    Key([mod], 't', lazy.layout.toggle_split()),
+
+    # MonadTall, MonadThreeCol: swap windows / mirror which side the master pane is on
+    Key([mod, 'shift'], 'bracketleft', lazy.layout.swap_left()),
+    Key([mod, 'shift'], 'bracketright', lazy.layout.swap_right()),
+    Key([mod, 'shift'], 'm', lazy.layout.swap_main()),
+    Key([mod, 'shift'], 'space', lazy.layout.flip()),
 
     # Screen Brightness
     Key([], 'XF86MonBrightnessUp', adjust_brightness(+1)),
@@ -183,10 +232,13 @@ keys = [
     # Toggle Trackpad
     # Key([], 'XF86TouchpadToggle', lazy.spawn('xinput-toggle -r "TouchPad"')),
 
+    # Display
+    Key([mod, 'control'], 'p', lazy.spawn('autorandr --change --force')),
+
     # Application Launchers
     Key([mod], 'space', lazy.spawn(cmd_launcher)),
     Key([mod], 'e', lazy.spawn(cmd_file_manager)),
-    Key([mod], 'Return', lazy.spawn(cmd_terminal)),
+    Key([mod], 'Return', spawn_scaled_terminal()),
     Key([], 'Print', lazy.spawn(cmd_screenshot)),
 ]
 
@@ -197,7 +249,7 @@ keys = [
 screens = [
     Screen(
         top=bar.Bar(widgets=[
-            widget.GroupBox(**Widget.groupbox),
+            widget.GroupBox2(**Widget.groupbox),
             widget.WindowName(padding=15, decorations=[widget.decorations.RectDecoration(**widget_background)]),
 
             widget.Spacer(length=5),
@@ -219,13 +271,22 @@ screens = [
     ),
     Screen(
         top=bar.Bar(widgets=[
-            widget.GroupBox(**Widget.groupbox),
+            widget.GroupBox2(**Widget.groupbox),
             widget.WindowName(padding=15, decorations=[widget.decorations.RectDecoration(**widget_background)]),
             widget.CurrentLayoutIcon(scale=.4),
             widget.Clock(**Widget.clock),
         ], **bar_defaults),
         **screen_defaults
-    )
+    ),
+    Screen(
+        top=bar.Bar(widgets=[
+            widget.GroupBox2(**Widget.groupbox),
+            widget.WindowName(padding=15, decorations=[widget.decorations.RectDecoration(**widget_background)]),
+            widget.CurrentLayoutIcon(scale=.4),
+            widget.Clock(**Widget.clock),
+        ], **bar_defaults),
+        **screen_defaults
+    ),
 ]
 
 #
@@ -233,12 +294,16 @@ screens = [
 #
 
 layouts = (
-    layout.Tile(ratio=0.5, **layout_defaults),
+    layout.Tile(ratio=0.5, shift_windows=True, **layout_defaults),
     layout.Max(**layout_defaults),
     layout.RatioTile(**layout_defaults),
     layout.Matrix(**layout_defaults),
     layout.VerticalTile(**layout_defaults),
-    # layout.MonadTall(**layout_defaults),
+    layout.MonadTall(**layout_defaults),
+    # ratio=1/3 + default main_centered=True gives three roughly-equal
+    # columns for the brain-circuit group's usual 3 kitty windows
+    layout.MonadThreeCol(ratio=1 / 3, **layout_defaults),
+    layout.Columns(num_columns=3, fair=True, **layout_defaults),
     # layout.Stack(**layout_defaults),
     # layout.Zoomy(**layout_defaults),
 )
@@ -268,12 +333,16 @@ group_setup = (
         ))],
     }),
     ('', {  # fa-terminal
-        'matches': [Match(wm_class=[cmd_terminal])],
+        'layout': 'tile',
+    }),
+    ('', {  # fa-brain-circuit
+        'layout': 'ratiotile',
     }),
     ('', {  # fa-message-smile
         'layout': 'max',
         'matches': [Match(wm_class=(
             'discord', 'Discord',
+            'legcord', 'Legcord',
             'slack', 'Slack',
             'signal', 'Signal',
             'microsoft teams - preview',
@@ -282,13 +351,12 @@ group_setup = (
             'Teams-for-linux'
         ))],
     }),
-    ('', {  # fa-spotify
+    ('', {  # fa-music
         'layout': 'max',
         'matches': [Match(wm_class=(
             'spotify', 'Spotify',
         ))],
     }),
-    ('6', {}),  # fa-circle-6
     ('7', {}),  # fa-circle-7
     ('8', {}),  # fa-circle-8
     ('9', {}),  # fa-circle-9
