@@ -15,6 +15,8 @@ class Column:
     def __init__(self, window: Window, width_fraction: float = DEFAULT_WIDTH_FRACTION) -> None:
         self.window = window
         self.width_fraction = width_fraction
+        # Set while maximized, to the width_fraction to restore on un-maximize.
+        self.pre_maximize_fraction: float | None = None
 
     def pixel_width(self, screen_width: int) -> int:
         return round(self.width_fraction * screen_width)
@@ -44,7 +46,7 @@ class Row:
         return None
 
 
-class ScrollingRows(Layout):
+class Scrolling(Layout):
     """Niri-style scrollable-tiling layout: horizontally scrolling rows,
     switched vertically, with adjustable column widths."""
 
@@ -59,7 +61,7 @@ class ScrollingRows(Layout):
 
     def __init__(self, **config) -> None:
         Layout.__init__(self, **config)
-        self.add_defaults(ScrollingRows.defaults)
+        self.add_defaults(Scrolling.defaults)
         self.rows: list[Row] = [Row()]
         self.active_row_index: int = 0
         self._screen_rect: ScreenRect | None = None
@@ -136,6 +138,20 @@ class ScrollingRows(Layout):
         self._scroll_into_view(self.rows[self.active_row_index])
         return self._focused_window()
 
+    def layout(self, windows, screen_rect: ScreenRect) -> None:
+        # row.x_offset is a pixel value computed against the previous
+        # screen_rect's width. If the group has moved to a screen of a
+        # different width (or the screen was resized) since the last
+        # layout pass, that stale offset no longer corresponds to any
+        # valid scroll position -- re-anchor every row on the active
+        # column before configuring windows, or they can render
+        # off-screen while still marked visible.
+        if self._screen_rect is None or self._screen_rect.width != screen_rect.width:
+            self._screen_rect = screen_rect
+            for row in self.rows:
+                self._scroll_into_view(row)
+        Layout.layout(self, windows, screen_rect)
+
     def configure(self, client: Window, screen_rect: ScreenRect) -> None:
         self._screen_rect = screen_rect
         row_index, row = self._find_row(client)
@@ -172,17 +188,21 @@ class ScrollingRows(Layout):
         row.active_index = row.index_of(client)
         self._scroll_into_view(row)
 
-    def focus_first(self) -> Window | None:
+    @expose_command()
+    def focus_first(self) -> None:
+        """Focus the first window in the first non-empty row."""
         for row in self.rows:
             if row.columns:
-                return row.columns[0].window
-        return None
+                self.group.focus(row.columns[0].window, True)
+                return
 
-    def focus_last(self) -> Window | None:
+    @expose_command()
+    def focus_last(self) -> None:
+        """Focus the last window in the last non-empty row."""
         for row in reversed(self.rows):
             if row.columns:
-                return row.columns[-1].window
-        return None
+                self.group.focus(row.columns[-1].window, True)
+                return
 
     def focus_next(self, win: Window) -> Window | None:
         _, row = self._find_row(win)
@@ -281,6 +301,29 @@ class ScrollingRows(Layout):
             # qtile's focus model, which is out of scope here.
             self.group.layout_all()
 
+    @expose_command()
+    def shuffle_up(self) -> None:
+        """Swap the active row with the row above it."""
+        idx = self.active_row_index
+        if idx == 0 or idx >= len(self.rows) - 1:
+            return
+        self.rows[idx - 1], self.rows[idx] = self.rows[idx], self.rows[idx - 1]
+        self.active_row_index -= 1
+        self._land_on_active_row()
+
+    @expose_command()
+    def shuffle_down(self) -> None:
+        """Swap the active row with the row below it."""
+        idx = self.active_row_index
+        # idx must stay short of the last content row: the final row is
+        # always the trailing empty row (see _ensure_trailing_empty_row),
+        # and swapping it into the middle would leave it there permanently.
+        if idx >= len(self.rows) - 2:
+            return
+        self.rows[idx], self.rows[idx + 1] = self.rows[idx + 1], self.rows[idx]
+        self.active_row_index += 1
+        self._land_on_active_row()
+
     # -- Width cycling ----------------------------------------------------
 
     @expose_command()
@@ -292,6 +335,7 @@ class ScrollingRows(Layout):
         idx = self.width_presets.index(col.width_fraction)
         if idx < len(self.width_presets) - 1:
             col.width_fraction = self.width_presets[idx + 1]
+            col.pre_maximize_fraction = None
             self._scroll_into_view(row)
             self.group.layout_all()
 
@@ -304,6 +348,7 @@ class ScrollingRows(Layout):
         idx = self.width_presets.index(col.width_fraction)
         if idx > 0:
             col.width_fraction = self.width_presets[idx - 1]
+            col.pre_maximize_fraction = None
             self._scroll_into_view(row)
             self.group.layout_all()
 
@@ -314,7 +359,35 @@ class ScrollingRows(Layout):
         if col is None:
             return
         col.width_fraction = self.default_width_fraction
+        col.pre_maximize_fraction = None
         self._scroll_into_view(row)
+        self.group.layout_all()
+
+    @expose_command()
+    def maximize(self) -> None:
+        """Toggle the focused column between full width and whatever width
+        it had before -- restores that previous width on the second call."""
+        row = self.rows[self.active_row_index]
+        col = row.active_column
+        if col is None:
+            return
+        if col.pre_maximize_fraction is None:
+            col.pre_maximize_fraction = col.width_fraction
+            col.width_fraction = 1.0
+        else:
+            col.width_fraction = col.pre_maximize_fraction
+            col.pre_maximize_fraction = None
+        self._scroll_into_view(row)
+        self.group.layout_all()
+
+    @expose_command()
+    def normalize(self) -> None:
+        """Reset every column in every row to the default width."""
+        for row in self.rows:
+            for col in row.columns:
+                col.width_fraction = self.default_width_fraction
+                col.pre_maximize_fraction = None
+            self._scroll_into_view(row)
         self.group.layout_all()
 
     # -- Shuffle within row -------------------------------------------------

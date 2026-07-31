@@ -45,7 +45,7 @@ class FakeGroup:
 
 
 def make_layout():
-    layout = scrolling.ScrollingRows()
+    layout = scrolling.Scrolling()
     fake_group = FakeGroup()
     layout._group = fake_group
     fake_group.layout = layout
@@ -270,6 +270,21 @@ def test_reset_width_restores_default():
     assert layout.rows[0].active_column.width_fraction == 0.5
 
 
+def test_normalize_resets_every_column_in_every_row():
+    layout = make_layout()
+    a, b = FakeWindow("a"), FakeWindow("b")
+    layout.add_client(a)
+    layout.grow_width()
+    layout.active_row_index = 1
+    layout.add_client(b)
+    layout.shrink_width()
+
+    layout.normalize()
+
+    assert layout.rows[0].active_column.width_fraction == 0.5
+    assert layout.rows[1].active_column.width_fraction == 0.5
+
+
 def test_shuffle_right_swaps_with_next_column():
     layout = make_layout()
     a, b, c = FakeWindow("a"), FakeWindow("b"), FakeWindow("c")
@@ -364,7 +379,7 @@ def test_move_down_from_trailing_empty_row_is_noop():
 
 
 def test_next_and_previous_are_exposed_commands():
-    layout = scrolling.ScrollingRows()
+    layout = scrolling.Scrolling()
     commands = layout.commands()
     assert "next" in commands
     assert "previous" in commands
@@ -445,3 +460,160 @@ def test_x_offset_clamps_down_when_row_content_shrinks():
         assert w.hidden is False
         assert w.x >= 0
         assert w.x + w.width + layout.border_width * 2 <= SCREEN.width
+
+
+def test_focus_first_and_focus_last_are_exposed_commands():
+    layout = scrolling.Scrolling()
+    commands = layout.commands()
+    assert "focus_first" in commands
+    assert "focus_last" in commands
+
+
+def test_focus_first_jumps_to_first_window_in_first_row():
+    layout = make_layout()
+    a, b = FakeWindow("a"), FakeWindow("b")
+    layout.add_client(a)
+    layout.active_row_index = 1
+    layout.add_client(b)
+
+    layout.focus_first()
+
+    assert layout._group.current_window is a
+    assert layout.active_row_index == 0
+
+
+def test_focus_last_jumps_to_last_window_in_last_row():
+    layout = make_layout()
+    a, b = FakeWindow("a"), FakeWindow("b")
+    layout.add_client(a)
+    layout.active_row_index = 1
+    layout.add_client(b)
+    layout.active_row_index = 0
+
+    layout.focus_last()
+
+    assert layout._group.current_window is b
+    assert layout.active_row_index == 1
+
+
+def test_shuffle_up_swaps_active_row_with_row_above():
+    layout = make_layout()
+    a, b = FakeWindow("a"), FakeWindow("b")
+    layout.add_client(a)
+    layout.active_row_index = 1
+    layout.add_client(b)
+
+    layout.shuffle_up()
+
+    assert [col.window.name for col in layout.rows[0].columns] == ["b"]
+    assert [col.window.name for col in layout.rows[1].columns] == ["a"]
+    assert layout.active_row_index == 0
+    assert layout._group.current_window is b
+
+
+def test_shuffle_up_at_top_row_is_noop():
+    layout = make_layout()
+    a = FakeWindow("a")
+    layout.add_client(a)
+
+    layout.shuffle_up()
+
+    assert [col.window.name for col in layout.rows[0].columns] == ["a"]
+
+
+def test_shuffle_down_swaps_active_row_with_row_below():
+    layout = make_layout()
+    a, b, c = FakeWindow("a"), FakeWindow("b"), FakeWindow("c")
+    layout.add_client(a)
+    layout.active_row_index = 1
+    layout.add_client(b)
+    layout.active_row_index = 2
+    layout.add_client(c)
+    layout.active_row_index = 0
+
+    layout.shuffle_down()
+
+    assert [col.window.name for col in layout.rows[0].columns] == ["b"]
+    assert [col.window.name for col in layout.rows[1].columns] == ["a"]
+    assert [col.window.name for col in layout.rows[2].columns] == ["c"]
+    assert layout.active_row_index == 1
+
+
+def test_shuffle_down_never_swaps_in_the_trailing_empty_row():
+    layout = make_layout()
+    a = FakeWindow("a")
+    layout.add_client(a)
+    # rows: [row_with_a, trailing_empty_row]
+    assert len(layout.rows) == 2
+
+    layout.shuffle_down()
+
+    assert [col.window.name for col in layout.rows[0].columns] == ["a"]
+    assert layout.rows[-1].columns == []
+    assert len(layout.rows) == 2
+
+
+def test_maximize_expands_to_full_width_then_restores_previous():
+    layout = make_layout()
+    a = FakeWindow("a")
+    layout.add_client(a)
+    layout.shrink_width()
+    shrunk_fraction = layout.rows[0].active_column.width_fraction
+    assert shrunk_fraction != 1.0
+
+    layout.maximize()
+    assert layout.rows[0].active_column.width_fraction == 1.0
+
+    layout.maximize()
+    assert layout.rows[0].active_column.width_fraction == shrunk_fraction
+
+
+def test_manual_resize_after_maximize_clears_the_restore_point():
+    layout = make_layout()
+    a = FakeWindow("a")
+    layout.add_client(a)
+    layout.maximize()
+    assert layout.rows[0].active_column.width_fraction == 1.0
+
+    # An explicit resize while maximized should replace the "restore to"
+    # memory, not be silently discarded by a later maximize() toggle.
+    layout.shrink_width()
+    new_fraction = layout.rows[0].active_column.width_fraction
+
+    layout.maximize()
+    assert layout.rows[0].active_column.width_fraction == 1.0
+    layout.maximize()
+    assert layout.rows[0].active_column.width_fraction == new_fraction
+
+
+def test_moving_group_to_narrower_screen_keeps_focused_column_visible():
+    """Reproduces the bug where switching a group to a screen with a
+    different width leaves row.x_offset stale (computed in the old
+    screen's pixel scale), pushing windows out of view or off-screen."""
+    wide = ScreenRect(0, 0, 1200, 800)
+    narrow = ScreenRect(0, 0, 1024, 768)
+
+    layout = make_layout()
+    windows = [FakeWindow(str(i)) for i in range(5)]
+    for w in windows:
+        layout.add_client(w)
+        render(layout, windows, wide)
+
+    layout.focus(windows[0])
+    render(layout, windows, wide)
+    for _ in range(4):
+        layout.right()
+        render(layout, windows, wide)
+
+    # Simulate the group being moved to a screen with a different
+    # resolution -- no explicit scroll action happens in between, just a
+    # relayout on the new screen_rect (as real qtile would trigger).
+    render(layout, windows, narrow)
+
+    for w in windows:
+        if w.hidden:
+            continue
+        assert w.x >= narrow.x, f"{w.name} placed off the left edge: x={w.x}"
+        assert w.x + w.width + layout.border_width * 2 <= narrow.x + narrow.width, (
+            f"{w.name} placed off the right edge: x={w.x} width={w.width}"
+        )
