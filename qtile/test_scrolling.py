@@ -186,3 +186,49 @@ def test_left_scrolls_viewport_back():
     focused = windows[2]
     assert focused.x >= 0
     assert focused.x + focused.width + layout.border_width * 2 <= SCREEN.width
+
+
+def test_down_switches_to_next_row_and_focuses_its_window():
+    layout = make_layout()
+    a, b = FakeWindow("a"), FakeWindow("b")
+    layout.add_client(a)
+    layout.active_row_index = 1
+    layout.add_client(b)
+    layout.active_row_index = 0
+    layout.down()
+    assert layout.active_row_index == 1
+    assert layout._group.current_window is b
+
+
+def test_down_onto_trailing_empty_row_relayouts_without_focusing():
+    layout = make_layout()
+    a = FakeWindow("a")
+    layout.add_client(a)
+    calls_before = layout._group.layout_all_calls
+    layout.down()
+    assert layout.active_row_index == 1
+    assert layout._group.layout_all_calls > calls_before
+
+
+def test_up_and_down_do_not_wrap_past_edges():
+    layout = make_layout()
+    a = FakeWindow("a")
+    layout.add_client(a)
+    layout.up()
+    assert layout.active_row_index == 0
+    layout.down()
+    layout.down()
+    assert layout.active_row_index == 1
+
+
+def test_configure_after_down_hides_previous_row_and_shows_new_row():
+    layout = make_layout()
+    a, b = FakeWindow("a"), FakeWindow("b")
+    layout.add_client(a)
+    layout.active_row_index = 1
+    layout.add_client(b)
+    layout.active_row_index = 0
+    layout.down()
+    render(layout, all_windows(layout))
+    assert a.hidden is True
+    assert b.hidden is False

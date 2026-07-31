@@ -232,3 +232,28 @@ class ScrollingRows(Layout):
             row.active_index += 1
             self._scroll_into_view(row)
             self.group.focus(row.active_column.window, True)
+
+    # -- Row switching --------------------------------------------------
+
+    @expose_command()
+    def up(self) -> None:
+        if self.active_row_index == 0:
+            return
+        self.active_row_index -= 1
+        self._land_on_active_row()
+
+    @expose_command()
+    def down(self) -> None:
+        if self.active_row_index >= len(self.rows) - 1:
+            return
+        self.active_row_index += 1
+        self._land_on_active_row()
+
+    def _land_on_active_row(self) -> None:
+        row = self.rows[self.active_row_index]
+        if row.columns:
+            row.active_index = min(row.active_index, len(row.columns) - 1)
+            self._scroll_into_view(row)
+            self.group.focus(row.active_column.window, True)
+        else:
+            self.group.layout_all()
