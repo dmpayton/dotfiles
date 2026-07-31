@@ -14,6 +14,7 @@ from kitty_scaling import rescale_all_screens, spawn_scaled_terminal
 from mouse_screen_focus import start_screen_follows_mouse
 from screen_locks import enforce_screen_locks, load_screen_locks, make_lock_rule, toggle_screen_lock
 from screens import move_window_to_next_screen, move_window_to_prev_screen
+from scrolling import ScrollingRows
 from sticky import toggle_sticky_windows
 from variables import *
 
@@ -179,6 +180,19 @@ keys = [
     Key([mod], 'Tab', lazy.layout.next()),
     Key([mod, 'shift'], 'Tab', lazy.layout.previous()),
 
+    # ScrollingRows: move focus between columns/rows
+    Key([mod], 'h', lazy.layout.left()),
+    Key([mod], 'l', lazy.layout.right()),
+    Key([mod], 'j', lazy.layout.down()),
+    Key([mod], 'k', lazy.layout.up()),
+
+    # ScrollingRows: move focused window to the row above/below
+    Key([mod, 'shift'], 'j', lazy.layout.move_down()),
+    Key([mod, 'shift'], 'k', lazy.layout.move_up()),
+
+    # ScrollingRows: reset focused column to its default width
+    Key([mod], '0', lazy.layout.reset_width()),
+
     Key([mod, 'shift'], 's', toggle_sticky_windows()),
     Key([mod, 'shift'], 'l', toggle_screen_lock()),
 
@@ -191,8 +205,8 @@ keys = [
     Key([mod, 'control'], 'Right', move_window_to_next_screen()),
 
     # Layout ratio / master-pane size (Tile, RatioTile, MonadTall, MonadThreeCol)
-    Key([mod], 'equal', lazy.layout.increase_ratio(), lazy.layout.grow_main()),
-    Key([mod], 'minus', lazy.layout.decrease_ratio(), lazy.layout.shrink_main()),
+    Key([mod], 'equal', lazy.layout.increase_ratio(), lazy.layout.grow_main(), lazy.layout.grow_width()),
+    Key([mod], 'minus', lazy.layout.decrease_ratio(), lazy.layout.shrink_main(), lazy.layout.shrink_width()),
     Key([mod, 'shift'], 'equal', lazy.layout.increase_nmaster()),
     Key([mod, 'shift'], 'minus', lazy.layout.decrease_nmaster()),
     Key([mod], 'n', lazy.layout.normalize()),
@@ -294,6 +308,7 @@ screens = [
 #
 
 layouts = (
+    ScrollingRows(**layout_defaults),
     layout.Tile(ratio=0.5, shift_windows=True, **layout_defaults),
     layout.Max(**layout_defaults),
     layout.RatioTile(**layout_defaults),
