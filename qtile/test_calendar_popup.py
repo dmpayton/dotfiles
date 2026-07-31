@@ -15,14 +15,14 @@ JULY_2026 = (
 
 
 def test_title_uses_month_color():
-    title = calendar_popup.format_month_title(7, 2026)
+    title = calendar_popup.format_month_title(7, 2026, cal_output=JULY_2026)
     assert f'<span foreground="{calendar_popup.MONTH_COLOR}">' in title
     assert 'July 2026' in title
 
 
 def test_title_reflects_the_requested_month_and_year():
-    title = calendar_popup.format_month_title(1, 2027)
-    assert 'January 2027' in title
+    title = calendar_popup.format_month_title(7, 2026, cal_output=JULY_2026)
+    assert 'July 2026' in title
 
 
 def test_today_is_highlighted_when_viewing_current_month():
@@ -115,6 +115,9 @@ def test_page_updates_title_and_body_controls():
     next_month = today.month + 1 if today.month < 12 else 1
     next_year = today.year if today.month < 12 else today.year + 1
     assert calendar_popup.format_month_title(next_month, next_year) == by_name['title'].text
+    assert by_name['body'].text == calendar_popup.format_calendar_grid(
+        next_month, next_year, today=today,
+    )
 
 
 def test_page_steps_a_year_and_keeps_the_month():

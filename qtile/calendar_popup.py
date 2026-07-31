@@ -49,10 +49,11 @@ def _format_line(line: str, is_header: bool, highlight_day: int | None) -> str:
     return ''.join(out).rstrip()
 
 
-def format_month_title(month: int, year: int) -> str:
-    cal_output = subprocess.check_output(
-        ['cal', str(month), str(year)], text=True,
-    )
+def format_month_title(month: int, year: int, cal_output: str | None = None) -> str:
+    if cal_output is None:
+        cal_output = subprocess.check_output(
+            ['cal', str(month), str(year)], text=True,
+        )
     lines = cal_output.splitlines()
     title = lines[0].strip() if lines else ''
     return f'<span foreground="{MONTH_COLOR}"><big><b>{title}</b></big></span>'
@@ -117,8 +118,13 @@ def _build_popup(qtile) -> PopupGridLayout:
         year, month0 = divmod(total, 12)
         state['month'] = month0 + 1
         state['year'] = year
-        title_text = format_month_title(state['month'], state['year'])
-        body_text = format_calendar_grid(state['month'], state['year'], today=state['today'])
+        cal_output = subprocess.check_output(
+            ['cal', str(state['month']), str(state['year'])], text=True,
+        )
+        title_text = format_month_title(state['month'], state['year'], cal_output=cal_output)
+        body_text = format_calendar_grid(
+            state['month'], state['year'], today=state['today'], cal_output=cal_output,
+        )
         if popup.configured:
             popup.update_controls(title=title_text, body=body_text)
         else:
@@ -161,9 +167,18 @@ def _build_popup(qtile) -> PopupGridLayout:
         background=theme['background'],
         border=theme['accent'],
         border_width=2,
+        close_on_click=False,
         # TEMPORARY: disable Escape-to-close so the popup only closes via
         # a clock re-click, to hold it open for screenshots.
-        keymap={'close': []},
+        keymap={
+            'close': [],
+            'left': ['Left', 'h'],
+            'right': ['Right', 'l'],
+            'up': ['Up', 'j'],
+            'down': ['Down', 'k'],
+            'select': ['Return', 'space'],
+            'step': ['Tab'],
+        },
         controls=[
             _arrow(PREV_YEAR_LABEL, 'prev_year', 0, _arrow_callback(delta_years=-1)),
             _arrow(PREV_MONTH_LABEL, 'prev_month', 1, _arrow_callback(delta_months=-1)),
