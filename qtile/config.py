@@ -204,35 +204,25 @@ keys = [
     Key([mod, 'control'], 'Left', move_window_to_prev_screen()),
     Key([mod, 'control'], 'Right', move_window_to_next_screen()),
 
-    # Layout ratio / master-pane size (Tile, RatioTile, MonadTall, MonadThreeCol)
-    Key([mod], 'equal', lazy.layout.increase_ratio(), lazy.layout.grow_main(), lazy.layout.grow_width()),
-    Key([mod], 'minus', lazy.layout.decrease_ratio(), lazy.layout.shrink_main(), lazy.layout.shrink_width()),
+    # Layout ratio / master-pane size (Tile, RatioTile)
+    Key([mod], 'equal', lazy.layout.increase_ratio(), lazy.layout.grow_width()),
+    Key([mod], 'minus', lazy.layout.decrease_ratio(), lazy.layout.shrink_width()),
     Key([mod, 'shift'], 'equal', lazy.layout.increase_nmaster()),
     Key([mod, 'shift'], 'minus', lazy.layout.decrease_nmaster()),
     Key([mod], 'n', lazy.layout.normalize()),
 
-    # VerticalTile, MonadTall, MonadThreeCol: blow up the focused pane / adjust its share
+    # VerticalTile: blow up the focused pane / adjust its share
     Key([mod], 'm', lazy.layout.maximize()),
     Key([mod, 'control'], 'Up', lazy.layout.grow()),
     Key([mod, 'control'], 'Down', lazy.layout.shrink()),
 
-    # Matrix: change column count / Columns: move the whole column left-right
-    Key([mod, 'control'], 'bracketright', lazy.layout.add(), lazy.layout.swap_column_right()),
-    Key([mod, 'control'], 'bracketleft', lazy.layout.delete(), lazy.layout.swap_column_left()),
+    # Matrix: change column count
+    Key([mod, 'control'], 'bracketright', lazy.layout.add()),
+    Key([mod, 'control'], 'bracketleft', lazy.layout.delete()),
 
-    # Columns: move focused window to the column on either side
+    # Tile, ScrollingRows: move focused window to the column on either side
     Key([mod], 'bracketleft', lazy.layout.shuffle_left()),
     Key([mod], 'bracketright', lazy.layout.shuffle_right()),
-
-    # Columns: toggle the focused column between split (all windows visible,
-    # sharing the column's height) and stacked (one window shown at a time)
-    Key([mod], 't', lazy.layout.toggle_split()),
-
-    # MonadTall, MonadThreeCol: swap windows / mirror which side the master pane is on
-    Key([mod, 'shift'], 'bracketleft', lazy.layout.swap_left()),
-    Key([mod, 'shift'], 'bracketright', lazy.layout.swap_right()),
-    Key([mod, 'shift'], 'm', lazy.layout.swap_main()),
-    Key([mod, 'shift'], 'space', lazy.layout.flip()),
 
     # Screen Brightness
     Key([], 'XF86MonBrightnessUp', adjust_brightness(+1)),
@@ -314,11 +304,6 @@ layouts = (
     layout.RatioTile(**layout_defaults),
     layout.Matrix(**layout_defaults),
     layout.VerticalTile(**layout_defaults),
-    layout.MonadTall(**layout_defaults),
-    # ratio=1/3 + default main_centered=True gives three roughly-equal
-    # columns for the brain-circuit group's usual 3 kitty windows
-    layout.MonadThreeCol(ratio=1 / 3, **layout_defaults),
-    layout.Columns(num_columns=3, fair=True, **layout_defaults),
     # layout.Stack(**layout_defaults),
     # layout.Zoomy(**layout_defaults),
 )
