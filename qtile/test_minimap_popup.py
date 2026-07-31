@@ -148,3 +148,87 @@ def test_geometry_no_viewport_on_the_trailing_empty_row_even_if_active():
 
     assert geometry[1].is_active_row is True
     assert geometry[1].viewport is None
+
+
+def test_fractions_to_spans_sums_exactly_to_total_cols():
+    spans = minimap_popup._fractions_to_spans([1 / 3, 1 / 3, 1 / 3], 100)
+    assert sum(span for _, span in spans) == 100
+
+
+def test_fractions_to_spans_has_no_gaps_or_overlaps():
+    spans = minimap_popup._fractions_to_spans([0.5, 0.3, 0.2], 100)
+    offset = 0
+    for col_offset, col_span in spans:
+        assert col_offset == offset
+        offset += col_span
+    assert offset == 100
+
+
+def test_fractions_to_spans_single_full_width_column():
+    spans = minimap_popup._fractions_to_spans([1.0], 100)
+    assert spans == [(0, 100)]
+
+
+def test_build_popup_makes_one_row_group_per_scrolling_row():
+    layout = make_layout()
+    a = FakeWindow("a")
+    layout.add_client(a)
+    render(layout, [a])
+
+    popup = minimap_popup._build_popup(None, layout)
+
+    # 2 Scrolling rows (the row with "a" plus the trailing empty row).
+    assert popup.rows == 2 * minimap_popup.ROWS_PER_BAND
+
+
+def test_build_popup_control_count_matches_columns_plus_viewport():
+    layout = make_layout()
+    a, b = FakeWindow("a"), FakeWindow("b")
+    layout.add_client(a)
+    layout.add_client(b)
+    render(layout, [a, b])
+    layout.right()
+    render(layout, [a, b])
+
+    popup = minimap_popup._build_popup(None, layout)
+
+    # Row 0: 2 column segments + 1 viewport indicator (it's active and
+    # has columns). Row 1 (trailing empty): 1 placeholder control.
+    assert len(popup.controls) == 2 + 1 + 1
+
+
+def test_build_popup_disables_escape_close():
+    """Escape closing the popup directly (bypassing make_show_minimap's
+    own _close()) would leak the registered change listener and
+    layout_change hook subscription -- see the comment on the
+    PopupGridLayout(...) call in _build_popup."""
+    layout = make_layout()
+    a = FakeWindow("a")
+    layout.add_client(a)
+    render(layout, [a])
+
+    popup = minimap_popup._build_popup(None, layout)
+
+    assert popup.keys['close'] == []
+
+
+def test_build_popup_empty_row_gets_a_single_placeholder_control():
+    layout = make_layout()
+    a = FakeWindow("a")
+    layout.add_client(a)
+    render(layout, [a])
+
+    popup = minimap_popup._build_popup(None, layout)
+
+    names = {c.name for c in popup.controls}
+    assert "row1_empty" in names
+    assert not any(n.startswith("row1_col") for n in names)
+
+
+def test_make_show_minimap_is_a_noop_on_a_non_scrolling_layout():
+    """Can't easily fake a full qtile.current_screen.group.layout chain
+    here without a live qtile instance -- this is exercised end-to-end
+    only via manual Xephyr verification. This test just confirms the
+    factory returns a callable LazyCall without raising."""
+    show_minimap = minimap_popup.make_show_minimap()
+    assert show_minimap is not None

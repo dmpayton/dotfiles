@@ -13,6 +13,7 @@ from qtile_extras.widget.groupbox2 import GroupBoxRule
 from calendar_popup import make_show_calendar
 from kitty_scaling import rescale_all_screens, spawn_scaled_terminal
 from layout_help import make_show_layout_help
+from minimap_popup import make_show_minimap
 from mouse_screen_focus import start_screen_follows_mouse
 from screen_locks import enforce_screen_locks, load_screen_locks, make_lock_rule, toggle_screen_lock
 from screens import move_window_to_next_screen, move_window_to_prev_screen
@@ -378,6 +379,7 @@ for idx, (label, config) in enumerate(group_setup):
 
 # mod+slash: show keybinding help for the active layout
 keys.append(Key([mod], 'slash', make_show_layout_help(keys)()))
+keys.append(Key([mod], 'grave', make_show_minimap()()))
 
 #
 # MOUSE
