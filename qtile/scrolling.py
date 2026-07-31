@@ -214,3 +214,21 @@ class ScrollingRows(Layout):
             active_row=self.active_row_index,
         )
         return d
+
+    # -- Horizontal scroll --------------------------------------------------
+
+    @expose_command()
+    def left(self) -> None:
+        row = self.rows[self.active_row_index]
+        if row.active_index > 0:
+            row.active_index -= 1
+            self._scroll_into_view(row)
+            self.group.focus(row.active_column.window, True)
+
+    @expose_command()
+    def right(self) -> None:
+        row = self.rows[self.active_row_index]
+        if row.active_index < len(row.columns) - 1:
+            row.active_index += 1
+            self._scroll_into_view(row)
+            self.group.focus(row.active_column.window, True)

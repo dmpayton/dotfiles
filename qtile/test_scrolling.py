@@ -135,3 +135,54 @@ def test_configure_hides_windows_not_in_active_row():
     render(layout, all_windows(layout))
     assert a.hidden is True
     assert b.hidden is False
+
+
+def test_left_and_right_stop_at_row_edges():
+    layout = make_layout()
+    a, b = FakeWindow("a"), FakeWindow("b")
+    layout.add_client(a)
+    layout.add_client(b)
+    layout.left()
+    layout.left()
+    assert layout.rows[0].active_index == 0
+    layout.right()
+    layout.right()
+    layout.right()
+    assert layout.rows[0].active_index == 1
+
+
+def test_right_scrolls_viewport_to_keep_focused_column_visible():
+    layout = make_layout()
+    windows = [FakeWindow(str(i)) for i in range(4)]
+    for w in windows:
+        layout.add_client(w)
+        # Render after each add, like real qtile does (add_client is
+        # followed by a relayout) -- screen_rect must be known before
+        # add_client's implicit scroll bookkeeping is meaningful.
+        render(layout, windows)
+    layout.focus(windows[0])
+    render(layout, windows)
+    layout.right()
+    layout.right()
+    render(layout, windows)
+    assert layout.rows[0].active_index == 2
+    focused = windows[2]
+    assert focused.hidden is False
+    assert focused.x >= 0
+    assert focused.x + focused.width + layout.border_width * 2 <= SCREEN.width
+
+
+def test_left_scrolls_viewport_back():
+    layout = make_layout()
+    windows = [FakeWindow(str(i)) for i in range(4)]
+    for w in windows:
+        layout.add_client(w)
+        render(layout, windows)
+    for _ in range(3):
+        layout.right()
+    layout.left()
+    render(layout, windows)
+    assert layout.rows[0].active_index == 2
+    focused = windows[2]
+    assert focused.x >= 0
+    assert focused.x + focused.width + layout.border_width * 2 <= SCREEN.width
