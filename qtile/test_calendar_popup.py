@@ -59,3 +59,33 @@ def test_defaults_to_current_month_and_real_cal_when_not_supplied():
     # is date-dependent by design).
     body = calendar_popup.format_calendar_body()
     assert str(datetime.date.today().year) in body
+
+
+def test_build_popup_constructs_grid_with_correct_structure():
+    """Test that _build_popup creates a PopupGridLayout with expected structure.
+    Catches regressions where rows/cols or control count might be accidentally
+    changed."""
+    popup = calendar_popup._build_popup(None)
+    assert popup.rows == 1
+    assert popup.cols == 1
+    assert len(popup.controls) == 1
+
+
+def test_build_popup_control_has_required_properties():
+    """Test that the popup's control has markup=True and can_focus=True.
+    These are critical: markup=True renders HTML colors correctly; can_focus=True
+    enables Escape-to-dismiss (PopupGridLayout only wires keyboard handling when
+    at least one control is focusable)."""
+    popup = calendar_popup._build_popup(None)
+    control = popup.controls[0]
+
+    # markup=True allows HTML span tags for colors to render correctly
+    assert control.markup is True
+
+    # can_focus=True enables PopupGridLayout to wire up keyboard handling for Escape
+    assert control.can_focus
+
+    # text should be set to the calendar body (non-empty, contains current year)
+    expected_text = calendar_popup.format_calendar_body()
+    assert control.text == expected_text
+    assert str(datetime.date.today().year) in control.text
