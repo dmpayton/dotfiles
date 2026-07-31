@@ -1,0 +1,150 @@
+from libqtile.config import ScreenRect
+
+import minimap_popup
+import scrolling
+
+SCREEN = ScreenRect(0, 0, 1200, 800)
+
+
+class FakeWindow:
+    def __init__(self, name):
+        self.name = name
+        self.has_focus = False
+        self.hidden = None
+        self.x = self.y = self.width = self.height = self.borderwidth = None
+        self.bordercolor = None
+
+    def place(self, x, y, width, height, borderwidth, bordercolor, margin=None):
+        self.x, self.y, self.width, self.height = x, y, width, height
+        self.borderwidth, self.bordercolor = borderwidth, bordercolor
+
+    def hide(self):
+        self.hidden = True
+
+    def unhide(self):
+        self.hidden = False
+
+
+class FakeGroup:
+    def __init__(self):
+        self.current_window = None
+        self.layout = None
+
+    def focus(self, win, warp=True):
+        if self.layout:
+            self.layout.focus(win)
+        self.current_window = win
+
+    def layout_all(self):
+        pass
+
+
+def make_layout():
+    layout = scrolling.Scrolling()
+    fake_group = FakeGroup()
+    layout._group = fake_group
+    fake_group.layout = layout
+    return layout
+
+
+def render(layout, windows, screen_rect=SCREEN):
+    layout.layout(windows, screen_rect)
+
+
+def test_geometry_reports_one_entry_per_row_including_trailing_empty():
+    layout = make_layout()
+    a = FakeWindow("a")
+    layout.add_client(a)
+    render(layout, [a])
+
+    geometry = minimap_popup.build_minimap_geometry(layout)
+
+    assert len(geometry) == 2
+    assert geometry[1].segments == []
+    assert geometry[1].is_active_row is False
+
+
+def test_geometry_reports_segment_fractions_and_focused_column():
+    layout = make_layout()
+    a, b = FakeWindow("a"), FakeWindow("b")
+    layout.add_client(a)
+    layout.add_client(b)
+    render(layout, [a, b])
+
+    geometry = minimap_popup.build_minimap_geometry(layout)
+
+    assert geometry[0].segments == [(0.5, False), (0.5, True)]
+    assert geometry[0].is_active_row is True
+
+
+def test_geometry_marks_the_correct_row_active():
+    layout = make_layout()
+    a, b = FakeWindow("a"), FakeWindow("b")
+    layout.add_client(a)
+    layout.active_row_index = 1
+    layout.add_client(b)
+    render(layout, [a, b])
+
+    geometry = minimap_popup.build_minimap_geometry(layout)
+
+    assert geometry[0].is_active_row is False
+    assert geometry[1].is_active_row is True
+
+
+def test_geometry_has_no_viewport_before_the_layout_is_ever_configured():
+    layout = make_layout()
+    a = FakeWindow("a")
+    layout.add_client(a)
+    # No render() call: layout._screen_rect is still None.
+
+    geometry = minimap_popup.build_minimap_geometry(layout)
+
+    assert geometry[0].viewport is None
+
+
+def test_geometry_has_no_viewport_on_inactive_rows():
+    layout = make_layout()
+    a, b = FakeWindow("a"), FakeWindow("b")
+    layout.add_client(a)
+    layout.active_row_index = 1
+    layout.add_client(b)
+    render(layout, [a, b])
+
+    geometry = minimap_popup.build_minimap_geometry(layout)
+
+    assert geometry[0].viewport is None
+    assert geometry[1].viewport is not None
+
+
+def test_geometry_viewport_reflects_scroll_position():
+    layout = make_layout()
+    windows = [FakeWindow(str(i)) for i in range(3)]
+    for w in windows:
+        layout.add_client(w)
+        render(layout, windows)
+    layout.focus(windows[0])
+    render(layout, windows)
+    layout.right()
+    layout.right()
+    render(layout, windows)
+
+    geometry = minimap_popup.build_minimap_geometry(layout)
+
+    # 3 columns * 0.5 * 1200px = 600px each, total row width 1800px.
+    # After scrolling to the 3rd column, x_offset == 600 (see
+    # test_scrolling.py's test_configure_hides_columns_fully_off_screen
+    # for the identical scroll math worked out in detail).
+    assert geometry[0].viewport == (600 / 1800, 1.0)
+
+
+def test_geometry_no_viewport_on_the_trailing_empty_row_even_if_active():
+    layout = make_layout()
+    a = FakeWindow("a")
+    layout.add_client(a)
+    layout.active_row_index = 1
+    render(layout, [a])
+
+    geometry = minimap_popup.build_minimap_geometry(layout)
+
+    assert geometry[1].is_active_row is True
+    assert geometry[1].viewport is None
