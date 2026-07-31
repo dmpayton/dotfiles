@@ -293,3 +293,25 @@ class ScrollingRows(Layout):
         col.width_fraction = self.default_width_fraction
         self._scroll_into_view(row)
         self.group.layout_all()
+
+    # -- Shuffle within row -------------------------------------------------
+
+    @expose_command()
+    def shuffle_left(self) -> None:
+        row = self.rows[self.active_row_index]
+        idx = row.active_index
+        if idx > 0:
+            row.columns[idx - 1], row.columns[idx] = row.columns[idx], row.columns[idx - 1]
+            row.active_index -= 1
+            self._scroll_into_view(row)
+            self.group.layout_all()
+
+    @expose_command()
+    def shuffle_right(self) -> None:
+        row = self.rows[self.active_row_index]
+        idx = row.active_index
+        if idx < len(row.columns) - 1:
+            row.columns[idx + 1], row.columns[idx] = row.columns[idx], row.columns[idx + 1]
+            row.active_index += 1
+            self._scroll_into_view(row)
+            self.group.layout_all()

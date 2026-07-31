@@ -268,3 +268,36 @@ def test_reset_width_restores_default():
     layout.grow_width()
     layout.reset_width()
     assert layout.rows[0].active_column.width_fraction == 0.5
+
+
+def test_shuffle_right_swaps_with_next_column():
+    layout = make_layout()
+    a, b, c = FakeWindow("a"), FakeWindow("b"), FakeWindow("c")
+    for w in (a, b, c):
+        layout.add_client(w)
+    layout.focus(a)
+    layout.shuffle_right()
+    row = layout.rows[0]
+    assert [col.window.name for col in row.columns] == ["b", "a", "c"]
+    assert row.active_column.window is a
+
+
+def test_shuffle_left_swaps_with_previous_column():
+    layout = make_layout()
+    a, b = FakeWindow("a"), FakeWindow("b")
+    layout.add_client(a)
+    layout.add_client(b)
+    layout.shuffle_left()
+    row = layout.rows[0]
+    assert [col.window.name for col in row.columns] == ["b", "a"]
+    assert row.active_column.window is b
+
+
+def test_shuffle_stops_at_row_edges():
+    layout = make_layout()
+    a, b = FakeWindow("a"), FakeWindow("b")
+    layout.add_client(a)
+    layout.add_client(b)
+    layout.focus(a)
+    layout.shuffle_left()
+    assert [col.window.name for col in layout.rows[0].columns] == ["a", "b"]
