@@ -11,6 +11,7 @@ from qtile_extras import widget
 from qtile_extras.widget.groupbox2 import GroupBoxRule
 
 from kitty_scaling import rescale_all_screens, spawn_scaled_terminal
+from layout_help import make_show_layout_help
 from mouse_screen_focus import start_screen_follows_mouse
 from screen_locks import enforce_screen_locks, load_screen_locks, make_lock_rule, toggle_screen_lock
 from screens import move_window_to_next_screen, move_window_to_prev_screen
@@ -373,6 +374,9 @@ for idx, (label, config) in enumerate(group_setup):
 
     # mod + shift + hotkey = move focused window to group
     keys.append(Key([mod, 'shift'], hotkey, lazy.window.togroup(label)))
+
+# mod+slash: show keybinding help for the active layout
+keys.append(Key([mod], 'slash', make_show_layout_help(keys)()))
 
 #
 # MOUSE
