@@ -46,7 +46,7 @@ def build_minimap_geometry(layout: Scrolling) -> list[RowGeometry]:
 
 from libqtile import hook
 from libqtile.lazy import lazy
-from qtile_extras.popup.toolkit import PopupGridLayout, PopupText
+from qtile_extras.popup.toolkit import PopupAbsoluteLayout, PopupText
 
 from variables import theme
 
@@ -55,41 +55,37 @@ MARGIN = 15
 X_OFFSET = -9
 Y_OFFSET = 47
 
-# Grid resolution used for proportional column-width placement -- a
-# PopupGridLayout control's position/size is always expressed in whole
-# grid columns, so a finer grid gives closer approximations of real
-# width_fraction values. 100 columns on a ~200px-wide popup body is
-# already sub-2px precision, more than enough for a "rough width" view.
-TOTAL_COLS = 100
-
-# Each Scrolling row gets ROWS_PER_BAND grid *rows* stacked vertically:
-# the column-width track occupies the first 2, the viewport indicator
-# (only drawn on the active row, when it has columns) occupies the
-# last 1 -- giving the indicator 1/3 the height of the track.
+# Each Scrolling row gets a BAND_HEIGHT-pixel-tall vertical band: the
+# column-width track occupies the top TRACK_HEIGHT pixels, the viewport
+# indicator (only drawn on the active row, when it has columns)
+# occupies the remaining VIEWPORT_HEIGHT pixels below it -- giving the
+# indicator 1/3 the height of the track.
 ROWS_PER_BAND = 3
 BAND_HEIGHT = 18  # pixels per Scrolling row (track + indicator together)
+TRACK_HEIGHT = BAND_HEIGHT * 2 // ROWS_PER_BAND
+VIEWPORT_HEIGHT = BAND_HEIGHT - TRACK_HEIGHT
 
 EMPTY_ROW_COLOR = theme['disabled'] + '55'  # low-opacity via 8-digit hex alpha
 
 
-def _fractions_to_spans(fractions: list[float], total_cols: int) -> list[tuple[int, int]]:
-    """Convert width fractions to (col_offset, col_span) pairs that sum
-    exactly to total_cols. Rounds the running cumulative sum at each
-    boundary (rather than rounding each fraction independently) so
-    per-segment rounding error can't leave gaps or overlaps between
-    adjacent segments."""
+def _fractions_to_spans(fractions: list[float], total_width: int) -> list[tuple[int, int]]:
+    """Convert width fractions (which must already sum to ~1) to
+    (pixel_offset, pixel_width) pairs that sum exactly to total_width.
+    Rounds the running cumulative sum at each boundary (rather than
+    rounding each fraction independently) so per-segment rounding error
+    can't leave gaps or overlaps between adjacent segments."""
     spans = []
     cumulative = 0.0
-    prev_col = 0
+    prev_px = 0
     for frac in fractions:
         cumulative += frac
-        next_col = round(cumulative * total_cols)
-        spans.append((prev_col, next_col - prev_col))
-        prev_col = next_col
+        next_px = round(cumulative * total_width)
+        spans.append((prev_px, next_px - prev_px))
+        prev_px = next_px
     return spans
 
 
-def _build_popup(qtile, layout: Scrolling) -> PopupGridLayout:
+def _build_popup(qtile, layout: Scrolling) -> PopupAbsoluteLayout:
     """Build a popup showing every row of `layout`. Rebuilt from scratch
     on every change rather than redrawn in place -- qtile_extras popups
     can't reflow after they're shown, the same constraint the calendar
@@ -97,46 +93,54 @@ def _build_popup(qtile, layout: Scrolling) -> PopupGridLayout:
     geometry = build_minimap_geometry(layout)
     total_rows = max(1, len(geometry))
     popup_height = 2 * MARGIN + total_rows * BAND_HEIGHT
+    content_width = POPUP_WIDTH - 2 * MARGIN
 
     controls = []
     for i, row_geo in enumerate(geometry):
-        band_row = i * ROWS_PER_BAND
+        band_top = MARGIN + i * BAND_HEIGHT
 
         if not row_geo.segments:
             controls.append(PopupText(
                 text='',
                 name=f'row{i}_empty',
-                row=band_row, row_span=2, col=0, col_span=TOTAL_COLS,
+                pos_x=MARGIN, pos_y=band_top,
+                width=content_width, height=TRACK_HEIGHT,
                 background=EMPTY_ROW_COLOR,
             ))
             continue
 
+        # width_fraction is a fraction of screen width, not of the row's
+        # total -- a row of columns can sum to more (or less) than 1.0,
+        # so normalize each column's fraction by the row's total before
+        # converting to pixels, or segments overflow the popup's width.
         fractions = [frac for frac, _ in row_geo.segments]
-        spans = _fractions_to_spans(fractions, TOTAL_COLS)
-        for j, ((_frac, is_focused), (col_offset, col_span)) in enumerate(zip(row_geo.segments, spans)):
+        row_total = sum(fractions)
+        normalized = [f / row_total for f in fractions] if row_total > 0 else fractions
+        spans = _fractions_to_spans(normalized, content_width)
+        for j, ((_frac, is_focused), (x_offset, span_width)) in enumerate(zip(row_geo.segments, spans)):
             color = theme['foreground'] if is_focused else theme['disabled']
             controls.append(PopupText(
                 text='',
                 name=f'row{i}_col{j}',
-                row=band_row, row_span=2, col=col_offset, col_span=max(1, col_span),
+                pos_x=MARGIN + x_offset, pos_y=band_top,
+                width=max(1, span_width), height=TRACK_HEIGHT,
                 background=color,
             ))
 
         if row_geo.viewport is not None:
             start, end = row_geo.viewport
-            v_offset = round(start * TOTAL_COLS)
-            v_span = max(1, round((end - start) * TOTAL_COLS))
+            v_offset = round(start * content_width)
+            v_width = max(1, round((end - start) * content_width))
             controls.append(PopupText(
                 text='',
                 name=f'row{i}_viewport',
-                row=band_row + 2, row_span=1, col=v_offset, col_span=v_span,
+                pos_x=MARGIN + v_offset, pos_y=band_top + TRACK_HEIGHT,
+                width=v_width, height=VIEWPORT_HEIGHT,
                 background=theme['urgent'],
             ))
 
-    return PopupGridLayout(
+    return PopupAbsoluteLayout(
         qtile,
-        rows=total_rows * ROWS_PER_BAND,
-        cols=TOTAL_COLS,
         width=POPUP_WIDTH,
         height=popup_height,
         margin=MARGIN,
@@ -144,14 +148,25 @@ def _build_popup(qtile, layout: Scrolling) -> PopupGridLayout:
         border=theme['accent'],
         border_width=2,
         close_on_click=False,
+        # Nothing in this popup is focusable or keyboard-navigable, so
+        # don't let it grab X input focus or subscribe the
+        # client_focus/focus_change hooks that show()'s default
+        # keyboard_navigation=True path uses -- those hooks call
+        # self.kill() on any focus change other than the popup's own
+        # window, which would otherwise fight every Scrolling navigation
+        # command (each one calls self.group.focus(...), which fires
+        # focus_change, before _notify_change() gets a chance to rebuild
+        # the popup).
+        keyboard_navigation=False,
         # No control here is focusable, so nothing routes through our
         # own _close() cleanup (change-listener/hook teardown) except
-        # the mod+grave toggle itself. Without this, PopupGridLayout's
+        # the mod+grave toggle itself. Without this, the popup's
         # default keymap still closes on Escape directly (killing the
         # X window without telling make_show_minimap() about it), so
         # state['popup'] and the registered change listener would go
         # stale -- the very next Scrolling state change would silently
-        # rebuild and re-show a popup the user just closed.
+        # rebuild and re-show a popup the user just closed. Kept as
+        # belt-and-braces alongside keyboard_navigation=False above.
         keymap={'close': []},
         controls=controls,
     )
@@ -163,7 +178,7 @@ def make_show_minimap():
     second press. While open, the popup registers itself as the active
     Scrolling instance's change listener and rebuilds on every change,
     and auto-closes if you cycle to a different layout."""
-    state: dict = {'popup': None, 'layout': None}
+    state: dict = {'popup': None, 'layout': None, 'qtile': None}
 
     def _redraw() -> None:
         layout = state['layout']
@@ -195,7 +210,8 @@ def make_show_minimap():
 
     @lazy.function
     def show_minimap(qtile):
-        if state['popup'] is not None:
+        popup = state['popup']
+        if popup is not None and not popup._killed:
             _close()
             return
 

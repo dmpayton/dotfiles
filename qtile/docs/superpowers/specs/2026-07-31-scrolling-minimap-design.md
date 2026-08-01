@@ -43,6 +43,14 @@ multiple actions.
   it showing stale data for the group/screen you opened it from — same
   class of accepted rough edge as the focus-model quirk already
   documented in `Scrolling._land_on_active_row`.
+- Known accepted limitation: `Scrolling.focus()` — qtile's callback for
+  ANY focus change, including mouse clicks and focus-follows-mouse, not
+  just keyboard navigation — does not call `_notify_change()`, so a
+  mouse-driven focus change leaves the minimap showing a stale
+  highlight until the next keyboard-navigation command redraws it.
+  Wiring `focus()` in is deferred: it's called on every layout instance
+  in a group, not just the one with an open minimap, so a naive fix
+  risks over-notifying.
 
 ## Live Updates
 

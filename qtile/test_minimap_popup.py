@@ -169,7 +169,7 @@ def test_fractions_to_spans_single_full_width_column():
     assert spans == [(0, 100)]
 
 
-def test_build_popup_makes_one_row_group_per_scrolling_row():
+def test_build_popup_makes_one_band_per_scrolling_row():
     layout = make_layout()
     a = FakeWindow("a")
     layout.add_client(a)
@@ -178,7 +178,30 @@ def test_build_popup_makes_one_row_group_per_scrolling_row():
     popup = minimap_popup._build_popup(None, layout)
 
     # 2 Scrolling rows (the row with "a" plus the trailing empty row).
-    assert popup.rows == 2 * minimap_popup.ROWS_PER_BAND
+    expected_height = 2 * minimap_popup.MARGIN + 2 * minimap_popup.BAND_HEIGHT
+    assert popup.height == expected_height
+
+
+def test_build_popup_normalizes_column_fractions_to_the_row_total():
+    """width_fraction is a fraction of screen width, not of the row --
+    a row of 4 default-width columns sums to 2.0, not 1.0. Segment
+    pixel widths must be normalized by the row's total so they never
+    overflow the popup's content width."""
+    layout = make_layout()
+    windows = [FakeWindow(str(i)) for i in range(4)]
+    for w in windows:
+        layout.add_client(w)
+    render(layout, windows)
+
+    popup = minimap_popup._build_popup(None, layout)
+
+    content_width = minimap_popup.POPUP_WIDTH - 2 * minimap_popup.MARGIN
+    col_controls = [c for c in popup.controls if c.name.startswith("row0_col")]
+    total_width = sum(c.width for c in col_controls)
+    assert total_width == content_width
+    for c in col_controls:
+        assert c.pos_x >= minimap_popup.MARGIN
+        assert c.pos_x + c.width <= minimap_popup.MARGIN + content_width
 
 
 def test_build_popup_control_count_matches_columns_plus_viewport():
@@ -201,7 +224,7 @@ def test_build_popup_disables_escape_close():
     """Escape closing the popup directly (bypassing make_show_minimap's
     own _close()) would leak the registered change listener and
     layout_change hook subscription -- see the comment on the
-    PopupGridLayout(...) call in _build_popup."""
+    PopupAbsoluteLayout(...) call in _build_popup."""
     layout = make_layout()
     a = FakeWindow("a")
     layout.add_client(a)
@@ -210,6 +233,22 @@ def test_build_popup_disables_escape_close():
     popup = minimap_popup._build_popup(None, layout)
 
     assert popup.keys['close'] == []
+
+
+def test_build_popup_disables_keyboard_navigation():
+    """Nothing in this popup is focusable/keyboard-navigable -- keeping
+    keyboard_navigation off means show() never subscribes the
+    client_focus/focus_change hooks that would otherwise kill the popup
+    on every Scrolling navigation command (each one calls
+    self.group.focus(...), which fires focus_change)."""
+    layout = make_layout()
+    a = FakeWindow("a")
+    layout.add_client(a)
+    render(layout, [a])
+
+    popup = minimap_popup._build_popup(None, layout)
+
+    assert popup.keyboard_navigation is False
 
 
 def test_build_popup_empty_row_gets_a_single_placeholder_control():
