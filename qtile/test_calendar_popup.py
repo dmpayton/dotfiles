@@ -15,14 +15,14 @@ JULY_2026 = (
 
 
 def test_title_uses_month_color():
-    title = calendar_popup.format_month_title(7, 2026, cal_output=JULY_2026)
+    title = calendar_popup.format_month_title(7, 2026)
     assert f'<span foreground="{calendar_popup.MONTH_COLOR}">' in title
-    assert 'July 2026' in title
+    assert 'Jul 2026' in title
 
 
-def test_title_reflects_the_requested_month_and_year():
-    title = calendar_popup.format_month_title(7, 2026, cal_output=JULY_2026)
-    assert 'July 2026' in title
+def test_title_uses_short_month_names():
+    title = calendar_popup.format_month_title(1, 2027)
+    assert 'Jan 2027' in title
 
 
 def test_today_is_highlighted_when_viewing_current_month():
@@ -63,14 +63,55 @@ def test_grid_defaults_to_current_month_and_real_cal_when_not_supplied():
     assert '<span font_desc="monospace">' in grid
 
 
+def test_grid_row_count_counts_header_plus_real_week_rows():
+    # July 2026 spans 5 real week rows (Jul 1 2026 is a Wednesday, Jul 31
+    # a Friday) -- cal pads the fixture's raw output with 1 blank
+    # trailing line to reach its usual 6-week-row-slot height.
+    assert calendar_popup.grid_row_count(JULY_2026) == 6
+
+
+def test_grid_row_count_trims_cals_blank_padding_rows():
+    # Feb 2026: Feb 1 is a Sunday, so the month is exactly 4 full weeks --
+    # cal pads its raw output with 2 blank trailing lines to reach its
+    # usual 6-week-row height. Those shouldn't count.
+    feb_2026 = (
+        '   February 2026    \n'
+        'Su Mo Tu We Th Fr Sa\n'
+        ' 1  2  3  4  5  6  7\n'
+        ' 8  9 10 11 12 13 14\n'
+        '15 16 17 18 19 20 21\n'
+        '22 23 24 25 26 27 28\n'
+        '                    \n'
+        '                    \n'
+    )
+    assert calendar_popup.grid_row_count(feb_2026) == 5
+
+
 def test_build_popup_constructs_grid_with_correct_structure():
     """Test that _build_popup creates a PopupGridLayout with expected structure.
     Catches regressions where rows/cols or control count might be accidentally
     changed."""
-    popup = calendar_popup._build_popup(None)
-    assert popup.rows == 2
+    popup = calendar_popup._build_popup(None, month=7, year=2026)
+    # July 2026 needs 6 grid rows (header + 5 weeks) plus the title row.
+    assert popup.rows == calendar_popup.TITLE_ROW_SPAN + 6
     assert popup.cols == 7
     assert len(popup.controls) == 6
+
+
+def test_build_popup_sizes_itself_to_the_requested_months_grid():
+    """A short month (fewer week rows) should produce a smaller popup
+    than a full 6-week month -- this is the whole point of computing
+    rows/height per month instead of using a fixed size."""
+    short_popup = calendar_popup._build_popup(None, month=2, year=2026)  # 4 weeks
+    long_popup = calendar_popup._build_popup(None, month=7, year=2026)  # 5 weeks
+
+    by_name_short = {c.name: c for c in short_popup.controls}
+    by_name_long = {c.name: c for c in long_popup.controls}
+
+    assert by_name_short['body'].row_span == 5  # header + 4 weeks
+    assert by_name_long['body'].row_span == 6  # header + 5 weeks
+    assert by_name_short['title'].row_span == 1
+    assert short_popup.height < long_popup.height
 
 
 def test_build_popup_controls_are_named_for_update_controls():
@@ -95,7 +136,7 @@ def test_build_popup_arrow_controls_have_click_callbacks():
     assert by_name['body'].markup is True
 
 
-def test_build_popup_title_and_body_show_the_current_month_by_default():
+def test_build_popup_title_and_body_show_the_requested_month_by_default():
     popup = calendar_popup._build_popup(None)
     by_name = {c.name: c for c in popup.controls}
     today = datetime.date.today()
@@ -105,52 +146,69 @@ def test_build_popup_title_and_body_show_the_current_month_by_default():
     )
 
 
-def test_page_updates_title_and_body_controls():
-    popup = calendar_popup._build_popup(None)
-    by_name = {c.name: c for c in popup.controls}
-    today = datetime.date.today()
-
-    popup._page(delta_months=1)
-
-    next_month = today.month + 1 if today.month < 12 else 1
-    next_year = today.year if today.month < 12 else today.year + 1
-    assert calendar_popup.format_month_title(next_month, next_year) == by_name['title'].text
-    assert by_name['body'].text == calendar_popup.format_calendar_grid(
-        next_month, next_year, today=today,
+def test_page_steps_forward_one_month():
+    targets = []
+    popup = calendar_popup._build_popup(
+        None, month=6, year=2026, on_navigate=lambda m, y: targets.append((m, y)),
     )
+    popup._page(delta_months=1)
+    assert targets == [(7, 2026)]
+
+
+def test_page_steps_backward_one_month():
+    targets = []
+    popup = calendar_popup._build_popup(
+        None, month=6, year=2026, on_navigate=lambda m, y: targets.append((m, y)),
+    )
+    popup._page(delta_months=-1)
+    assert targets == [(5, 2026)]
 
 
 def test_page_steps_a_year_and_keeps_the_month():
-    popup = calendar_popup._build_popup(None)
-    by_name = {c.name: c for c in popup.controls}
-    today = datetime.date.today()
-
+    targets = []
+    popup = calendar_popup._build_popup(
+        None, month=7, year=2026, on_navigate=lambda m, y: targets.append((m, y)),
+    )
     popup._page(delta_years=1)
-
-    assert calendar_popup.format_month_title(today.month, today.year + 1) == by_name['title'].text
+    assert targets == [(7, 2027)]
 
 
 def test_page_rolls_over_december_to_january_of_the_next_year():
-    popup = calendar_popup._build_popup(None)
-    by_name = {c.name: c for c in popup.controls}
-
-    # Force a known starting point regardless of the real current date.
-    popup._page(delta_months=(12 - datetime.date.today().month) + 12)
-    assert 'December' in by_name['title'].text
-
+    targets = []
+    popup = calendar_popup._build_popup(
+        None, month=12, year=2026, on_navigate=lambda m, y: targets.append((m, y)),
+    )
     popup._page(delta_months=1)
-    assert 'January' in by_name['title'].text
+    assert targets == [(1, 2027)]
 
 
 def test_page_rolls_under_january_to_december_of_the_previous_year():
-    popup = calendar_popup._build_popup(None)
+    targets = []
+    popup = calendar_popup._build_popup(
+        None, month=1, year=2026, on_navigate=lambda m, y: targets.append((m, y)),
+    )
+    popup._page(delta_months=-1)
+    assert targets == [(12, 2025)]
+
+
+def test_page_is_a_no_op_without_an_on_navigate_callback():
+    # _build_popup(None) with no on_navigate (the common/default case) must
+    # not raise just because nothing is listening for the navigation.
+    popup = calendar_popup._build_popup(None, month=6, year=2026)
+    popup._page(delta_months=1)  # should not raise
+
+
+def test_go_to_today_navigates_to_the_current_month():
+    targets = []
+    today = datetime.date.today()
+    popup = calendar_popup._build_popup(
+        None, month=1, year=2000, on_navigate=lambda m, y: targets.append((m, y)),
+    )
     by_name = {c.name: c for c in popup.controls}
 
-    popup._page(delta_months=(1 - datetime.date.today().month))
-    assert 'January' in by_name['title'].text
+    by_name['title'].mouse_callbacks['Button1']()
 
-    popup._page(delta_months=-1)
-    assert 'December' in by_name['title'].text
+    assert targets == [(today.month, today.year)]
 
 
 from libqtile.backend.x11.xkeysyms import keysyms
