@@ -5,7 +5,7 @@ connected monitor's EDID hash. Add the printed hashes to
 EDID_FONT_SIZES in kitty_scaling.py.
 """
 
-from kitty_scaling import _parse_xrandr_edids
+from qconfig.helpers.kitty_scaling import _parse_xrandr_edids
 
 if __name__ == "__main__":
     for pos, edid_hash in _parse_xrandr_edids().items():
