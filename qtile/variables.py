@@ -16,7 +16,8 @@ autostart_file = '~/.config/qtile/autostart.sh'
 wallpaper_file = '~/Pictures/Wallpapers/1358904.png'
 wallpaper_mode = 'fill'
 
-cmd_terminal = guess_terminal()
+# cmd_terminal = guess_terminal()
+cmd_terminal = 'kitty'
 # cmd_terminal = 'xfce4-terminal'
 cmd_file_manager = 'thunar'
 cmd_launcher = 'rofi -show drun'
