@@ -36,6 +36,7 @@ COMMAND_CATEGORIES: dict[str, str] = {
     'down': 'Focus',
     'next': 'Focus',
     'previous': 'Focus',
+    'toggle_center_focus': 'Focus',
 
     'shuffle_left': 'Move / Reorder',
     'shuffle_right': 'Move / Reorder',
@@ -43,6 +44,8 @@ COMMAND_CATEGORIES: dict[str, str] = {
     'shuffle_down': 'Move / Reorder',
     'move_up': 'Move / Reorder',
     'move_down': 'Move / Reorder',
+    'move_to_start': 'Move / Reorder',
+    'move_to_end': 'Move / Reorder',
 
     'grow_width': 'Resize',
     'shrink_width': 'Resize',
@@ -55,6 +58,8 @@ COMMAND_CATEGORIES: dict[str, str] = {
     'decrease_nmaster': 'Resize',
     'maximize': 'Resize',
     'normalize': 'Resize',
+    'bulk_grow_width': 'Resize',
+    'bulk_shrink_width': 'Resize',
 
     'add': 'Structure',
     'delete': 'Structure',

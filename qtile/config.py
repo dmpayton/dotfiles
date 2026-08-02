@@ -196,6 +196,17 @@ keys = [
     # ScrollingRows: reset focused column to its default width
     Key([mod], '0', lazy.layout.reset_width()),
 
+    # Scrolling: toggle centering the focused column instead of edge-aligning it
+    Key([mod], 'c', lazy.layout.toggle_center_focus()),
+
+    # Scrolling: move the focused column to the start/end of its row
+    Key([mod, 'shift'], 'bracketleft', lazy.layout.move_to_start()),
+    Key([mod, 'shift'], 'bracketright', lazy.layout.move_to_end()),
+
+    # Scrolling: resize every column in the active row together
+    Key([mod, 'control'], 'equal', lazy.layout.bulk_grow_width()),
+    Key([mod, 'control'], 'minus', lazy.layout.bulk_shrink_width()),
+
     Key([mod, 'shift'], 's', toggle_sticky_windows()),
     Key([mod, 'shift'], 'l', toggle_screen_lock()),
 
