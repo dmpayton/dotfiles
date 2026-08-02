@@ -193,6 +193,13 @@ class Scrolling(Layout):
         left = max(x, screen_rect.x)
         right = min(x + width, screen_rect.x + screen_rect.width)
         x, width = left, right - left
+        # A sliver narrower than the border itself would make the
+        # place() call below compute a negative width -- treat it the
+        # same as fully off-screen instead of rendering with a bogus
+        # negative dimension.
+        if width <= self.border_width * 2:
+            client.hide()
+            return
         border_color = self.border_focus if client.has_focus else self.border_normal
         client.place(
             x,

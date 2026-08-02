@@ -434,6 +434,24 @@ def test_configure_clips_a_column_straddling_the_screen_edge():
     assert a.x + a.width + layout.border_width * 2 == 600
 
 
+def test_configure_hides_a_column_clipped_narrower_than_the_border():
+    """If a straddling column's on-screen sliver is <= border_width * 2,
+    there's nothing meaningful to render -- treat it as hidden instead of
+    computing a negative width for place()."""
+    layout = make_layout()
+    a = FakeWindow("a")
+    layout.add_client(a)
+    render(layout, [a])
+    layout.grow_width()
+    layout.grow_width()
+    render(layout, [a])
+    row = layout.rows[0]
+    assert row.columns[0].width_fraction == 1.0
+    row.x_offset = 1198  # sliver of column "a" still on-screen: 2px < border_width*2 (4px)
+    render(layout, [a])
+    assert a.hidden is True
+
+
 def test_remove_non_focused_column_does_not_shift_active_index():
     layout = make_layout()
     a, b, c = FakeWindow("a"), FakeWindow("b"), FakeWindow("c")
