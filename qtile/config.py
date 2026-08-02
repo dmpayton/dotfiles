@@ -10,16 +10,16 @@ from libqtile.lazy import lazy
 from qtile_extras import widget
 from qtile_extras.widget.groupbox2 import GroupBoxRule
 
-from calendar_popup import make_show_calendar
-from kitty_scaling import rescale_all_screens, spawn_scaled_terminal
-from layout_help import make_show_layout_help
-from minimap_popup import make_show_minimap
-from mouse_screen_focus import start_screen_follows_mouse
-from screen_locks import enforce_screen_locks, load_screen_locks, make_lock_rule, toggle_screen_lock
-from screens import move_window_to_next_screen, move_window_to_prev_screen
-from scrolling import Scrolling
-from sticky import toggle_sticky_windows
-from variables import *
+from qconfig.popups.calendar import make_show_calendar
+from qconfig.helpers.kitty_scaling import rescale_all_screens, spawn_scaled_terminal
+from qconfig.popups.layout_help import make_show_layout_help
+from qconfig.popups.scrolling_minimap import make_show_minimap
+from qconfig.helpers.mouse_screen_focus import start_screen_follows_mouse
+from qconfig.helpers.screen_locks import enforce_screen_locks, load_screen_locks, make_lock_rule, toggle_screen_lock
+from qconfig.helpers.screens import move_window_to_next_screen, move_window_to_prev_screen
+from qconfig.scrolling import Scrolling
+from qconfig.helpers.sticky import toggle_sticky_windows
+from qconfig.variables import *
 
 #
 # HOOKS & FUNCTIONS
