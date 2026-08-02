@@ -1,6 +1,6 @@
 from libqtile.config import ScreenRect
 
-import scrolling
+from qconfig import scrolling
 
 SCREEN = ScreenRect(0, 0, 1200, 800)
 

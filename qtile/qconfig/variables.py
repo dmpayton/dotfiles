@@ -2,7 +2,7 @@
 
 from libqtile.utils import guess_terminal
 
-from themes import cyberpunk as theme
+from qconfig.themes import cyberpunk as theme
 
 # Borrowed from @lactua
 # https://github.com/lactua/dotfiles/tree/master/source/.config/qtile
