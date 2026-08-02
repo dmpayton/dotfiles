@@ -350,7 +350,7 @@ group_setup = (
         'layout': 'tile',
     }),
     ('', {  # fa-brain-circuit
-        'layout': 'ratiotile',
+        'layout': 'scrolling',
     }),
     ('', {  # fa-message-smile
         'layout': 'max',
