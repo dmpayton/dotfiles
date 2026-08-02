@@ -6,6 +6,7 @@ cyberpunk = {
     'disabled': '#982D63',
     'accent': '#E31677',
     'urgent': '#F2C03B',
+    'locked': '#3677DE',
 }
 
 
