@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Overlapping windows at arbitrary offsets, cascading front to back. -->
+  <rect x="6" y="18" width="30" height="26" rx="4" fill="#982D63"/>
+  <rect x="18" y="10" width="30" height="26" rx="4" fill="#982D63"/>
+  <rect x="28" y="26" width="30" height="26" rx="4" fill="#44D6E3"/>
+</svg>

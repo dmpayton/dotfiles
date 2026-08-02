@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Master pane + a taller stack (3 panes) than Tile's 2, for a
+       slight visual distinction between the two master/stack layouts. -->
+  <rect x="6" y="6" width="20" height="52" rx="4" fill="#44D6E3"/>
+  <rect x="30" y="6" width="28" height="14.67" rx="4" fill="#982D63"/>
+  <rect x="30" y="24.67" width="28" height="14.67" rx="4" fill="#982D63"/>
+  <rect x="30" y="43.33" width="28" height="14.67" rx="4" fill="#982D63"/>
+</svg>

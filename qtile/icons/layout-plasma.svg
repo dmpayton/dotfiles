@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Dwindling halves: each new window takes half the remaining space,
+       always in the same direction (unlike bsp's alternating split). -->
+  <rect x="6" y="6" width="28" height="52" rx="4" fill="#44D6E3"/>
+  <rect x="38" y="6" width="20" height="22" rx="4" fill="#982D63"/>
+  <rect x="38" y="32" width="20" height="13" rx="4" fill="#982D63"/>
+  <rect x="38" y="49" width="20" height="9" rx="4" fill="#982D63"/>
+</svg>

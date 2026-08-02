@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Columns of stacks: the middle column shows two windows stacked
+       within it, unlike Columns' uniform single-window columns. -->
+  <rect x="6" y="6" width="16" height="52" rx="4" fill="#982D63"/>
+  <rect x="26" y="6" width="12" height="24" rx="4" fill="#44D6E3"/>
+  <rect x="26" y="34" width="12" height="24" rx="4" fill="#982D63"/>
+  <rect x="42" y="6" width="16" height="52" rx="4" fill="#982D63"/>
+</svg>

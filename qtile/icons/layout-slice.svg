@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- A fixed reserved "slice" for a specific window, with the
+       remainder tiled normally. -->
+  <rect x="6" y="6" width="12" height="52" rx="4" fill="#982D63"/>
+  <rect x="22" y="6" width="17" height="52" rx="4" fill="#44D6E3"/>
+  <rect x="43" y="6" width="15" height="24" rx="4" fill="#982D63"/>
+  <rect x="43" y="34" width="15" height="24" rx="4" fill="#982D63"/>
+</svg>

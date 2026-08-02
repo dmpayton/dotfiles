@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Master pane (left, full height) + stacked secondary panes (right). -->
+  <rect x="6" y="6" width="24" height="52" rx="4" fill="#44D6E3"/>
+  <rect x="34" y="6" width="24" height="24" rx="4" fill="#982D63"/>
+  <rect x="34" y="34" width="24" height="24" rx="4" fill="#982D63"/>
+</svg>

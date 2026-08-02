@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- One window filling the space, with fullscreen corner brackets. -->
+  <rect x="12" y="12" width="40" height="40" rx="4" fill="#44D6E3"/>
+  <path d="M4 14 L4 4 L14 4" stroke="#F2C03B" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <path d="M50 4 L60 4 L60 14" stroke="#F2C03B" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <path d="M60 50 L60 60 L50 60" stroke="#F2C03B" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <path d="M14 60 L4 60 L4 50" stroke="#F2C03B" stroke-width="4" fill="none" stroke-linecap="round"/>
+</svg>

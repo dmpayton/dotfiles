@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Windows stacked directly on top of one another, like a deck of
+       cards; only the top one fully "visible" (full opacity). -->
+  <rect x="14" y="14" width="36" height="36" rx="4" fill="#982D63"/>
+  <rect x="10" y="10" width="36" height="36" rx="4" fill="#982D63"/>
+  <rect x="6" y="6" width="36" height="36" rx="4" fill="#44D6E3"/>
+</svg>
