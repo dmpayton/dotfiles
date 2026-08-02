@@ -812,3 +812,86 @@ def test_layout_call_does_not_notify():
     render(layout, [a])
 
     assert calls == []
+
+
+def test_scroll_into_view_edge_aligns_by_default():
+    layout = make_layout()
+    windows = [FakeWindow(str(i)) for i in range(4)]
+    for w in windows:
+        layout.add_client(w)
+        render(layout, windows)
+    layout.focus(windows[0])
+    render(layout, windows)
+    layout.right()
+    layout.right()
+    render(layout, windows)
+    # Unchanged from today: edge-align scrolls just enough to bring the
+    # active column (index 2, spanning 1200..1800) flush with the right
+    # edge of the 1200px screen.
+    assert layout.rows[0].x_offset == 600
+
+
+def test_scroll_into_view_centers_the_active_column_when_enabled():
+    layout = scrolling.Scrolling(center_focused_column=True)
+    fake_group = FakeGroup()
+    layout._group = fake_group
+    fake_group.layout = layout
+    windows = [FakeWindow(str(i)) for i in range(4)]
+    for w in windows:
+        layout.add_client(w)
+        render(layout, windows)
+    layout.focus(windows[0])
+    render(layout, windows)
+    layout.right()
+    layout.right()
+    render(layout, windows)
+    # Column 2 spans 1200..1800 (600px wide); centering it in a 1200px
+    # screen means the screen shows 900..2100, i.e. x_offset == 900.
+    assert layout.rows[0].x_offset == 900
+
+
+def test_centering_has_no_effect_when_the_row_already_fits_on_screen():
+    layout = scrolling.Scrolling(center_focused_column=True)
+    fake_group = FakeGroup()
+    layout._group = fake_group
+    fake_group.layout = layout
+    a, b = FakeWindow("a"), FakeWindow("b")
+    layout.add_client(a)
+    layout.add_client(b)
+    layout.shrink_width()
+    layout.shrink_width()
+    layout.focus(a)
+    layout.shrink_width()
+    layout.shrink_width()
+    render(layout, [a, b])
+    # Both columns at 1/3 width (400px each on a 1200px screen); total
+    # 800px < screen width, so the row-fits-on-screen branch forces
+    # x_offset back to 0 regardless of the centering calculation.
+    assert layout.rows[0].x_offset == 0
+
+
+def test_toggle_center_focus_flips_the_flag_and_rescrolls():
+    layout = make_layout()
+    windows = [FakeWindow(str(i)) for i in range(4)]
+    for w in windows:
+        layout.add_client(w)
+        render(layout, windows)
+    layout.focus(windows[0])
+    render(layout, windows)
+    layout.right()
+    layout.right()
+    render(layout, windows)
+    assert layout.center_focused_column is False
+    assert layout.rows[0].x_offset == 600
+
+    layout.toggle_center_focus()
+    render(layout, windows)
+
+    assert layout.center_focused_column is True
+    assert layout.rows[0].x_offset == 900
+
+    layout.toggle_center_focus()
+    render(layout, windows)
+
+    assert layout.center_focused_column is False
+    assert layout.rows[0].x_offset == 600

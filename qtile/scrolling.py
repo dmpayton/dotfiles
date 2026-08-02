@@ -59,6 +59,7 @@ class Scrolling(Layout):
         ("margin", 0, "Margin of the layout (int or list of ints [N E S W])"),
         ("default_width_fraction", DEFAULT_WIDTH_FRACTION, "Width fraction given to new columns"),
         ("width_presets", WIDTH_PRESETS, "Ordered width fractions cycled by grow_width/shrink_width"),
+        ("center_focused_column", False, "Center the focused column in the screen instead of edge-aligning it"),
     ]
 
     def __init__(self, **config) -> None:
@@ -95,7 +96,9 @@ class Scrolling(Layout):
         left = sum(c.pixel_width(screen_width) for c in row.columns[: row.active_index])
         width = row.columns[row.active_index].pixel_width(screen_width)
         right = left + width
-        if left < row.x_offset:
+        if self.center_focused_column:
+            row.x_offset = left + width // 2 - screen_width // 2
+        elif left < row.x_offset:
             row.x_offset = left
         elif right > row.x_offset + screen_width:
             row.x_offset = right - screen_width
@@ -320,6 +323,19 @@ class Scrolling(Layout):
             return
         self.active_row_index += 1
         self._land_on_active_row()
+
+    @expose_command()
+    def toggle_center_focus(self) -> None:
+        """Flip center_focused_column and immediately re-apply it to the
+        active row's scroll position."""
+        self.center_focused_column = not self.center_focused_column
+        # When toggling to edge-align, reset x_offset to force the edge-align
+        # logic to recalculate from scratch
+        if not self.center_focused_column:
+            self.rows[self.active_row_index].x_offset = 0
+        self._scroll_into_view(self.rows[self.active_row_index])
+        self.group.layout_all()
+        self._notify_change()
 
     def _land_on_active_row(self) -> None:
         row = self.rows[self.active_row_index]
