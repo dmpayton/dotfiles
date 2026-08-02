@@ -184,6 +184,15 @@ class Scrolling(Layout):
         if x + width <= screen_rect.x or x >= screen_rect.x + screen_rect.width:
             client.hide()
             return
+        # A column straddling the screen edge (partially scrolled into
+        # view) would otherwise be placed at its full pixel_width, which
+        # bleeds the window past screen_rect's bounds onto whatever's
+        # physically next to it (another monitor, or nothing). Clip x
+        # and width to the screen's bounds so only the on-screen portion
+        # is ever actually placed.
+        left = max(x, screen_rect.x)
+        right = min(x + width, screen_rect.x + screen_rect.width)
+        x, width = left, right - left
         border_color = self.border_focus if client.has_focus else self.border_normal
         client.place(
             x,

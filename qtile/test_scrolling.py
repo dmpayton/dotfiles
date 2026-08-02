@@ -409,6 +409,31 @@ def test_configure_hides_columns_fully_off_screen():
         assert w.x + w.width + layout.border_width * 2 <= SCREEN.width
 
 
+def test_configure_clips_a_column_straddling_the_screen_edge():
+    """A full-width column followed by a half-width one sums to 1.5
+    screens. Focusing the second column scrolls x_offset to 0.5 screens
+    (600px), leaving the first column spanning -600..600 -- half of it
+    off-screen to the left. Without clipping, place() would be called
+    with x=-600, width=1200, bleeding 600px onto whatever is physically
+    to the left of this screen; it must instead be cut off at the
+    screen's own left edge."""
+    layout = make_layout()
+    a, b = FakeWindow("a"), FakeWindow("b")
+    layout.add_client(a)
+    render(layout, [a, b])
+    layout.grow_width()  # "a": 0.5 -> 2/3 -> 1.0
+    layout.grow_width()
+    layout.add_client(b)
+    render(layout, [a, b])
+    layout.focus(b)
+    render(layout, [a, b])
+
+    assert layout.rows[0].x_offset == 600
+    assert a.hidden is False
+    assert a.x == 0
+    assert a.x + a.width + layout.border_width * 2 == 600
+
+
 def test_remove_non_focused_column_does_not_shift_active_index():
     layout = make_layout()
     a, b, c = FakeWindow("a"), FakeWindow("b"), FakeWindow("c")
