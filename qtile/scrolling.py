@@ -474,6 +474,34 @@ class Scrolling(Layout):
             self.group.layout_all()
             self._notify_change()
 
+    @expose_command()
+    def move_to_start(self) -> None:
+        """Move the active column to the front of its row."""
+        row = self.rows[self.active_row_index]
+        idx = row.active_index
+        if idx <= 0 or idx >= len(row.columns):
+            return
+        col = row.columns.pop(idx)
+        row.columns.insert(0, col)
+        row.active_index = 0
+        self._scroll_into_view(row)
+        self.group.layout_all()
+        self._notify_change()
+
+    @expose_command()
+    def move_to_end(self) -> None:
+        """Move the active column to the back of its row."""
+        row = self.rows[self.active_row_index]
+        idx = row.active_index
+        if idx < 0 or idx >= len(row.columns) - 1:
+            return
+        col = row.columns.pop(idx)
+        row.columns.append(col)
+        row.active_index = len(row.columns) - 1
+        self._scroll_into_view(row)
+        self.group.layout_all()
+        self._notify_change()
+
     # -- Move across rows ---------------------------------------------------
 
     @expose_command()

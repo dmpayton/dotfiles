@@ -895,3 +895,64 @@ def test_toggle_center_focus_flips_the_flag_and_rescrolls():
 
     assert layout.center_focused_column is False
     assert layout.rows[0].x_offset == 600
+
+
+def test_move_to_start_moves_active_column_to_the_front():
+    layout = make_layout()
+    a, b, c = FakeWindow("a"), FakeWindow("b"), FakeWindow("c")
+    for w in (a, b, c):
+        layout.add_client(w)
+    layout.focus(c)
+    layout.move_to_start()
+    row = layout.rows[0]
+    assert [col.window.name for col in row.columns] == ["c", "a", "b"]
+    assert row.active_column.window is c
+    assert row.active_index == 0
+
+
+def test_move_to_end_moves_active_column_to_the_back():
+    layout = make_layout()
+    a, b, c = FakeWindow("a"), FakeWindow("b"), FakeWindow("c")
+    for w in (a, b, c):
+        layout.add_client(w)
+    layout.focus(a)
+    layout.move_to_end()
+    row = layout.rows[0]
+    assert [col.window.name for col in row.columns] == ["b", "c", "a"]
+    assert row.active_column.window is a
+    assert row.active_index == 2
+
+
+def test_move_to_start_is_a_noop_when_already_first():
+    layout = make_layout()
+    a, b = FakeWindow("a"), FakeWindow("b")
+    layout.add_client(a)
+    layout.add_client(b)
+    layout.focus(a)
+    layout.move_to_start()
+    row = layout.rows[0]
+    assert [col.window.name for col in row.columns] == ["a", "b"]
+    assert row.active_index == 0
+
+
+def test_move_to_end_is_a_noop_when_already_last():
+    layout = make_layout()
+    a, b = FakeWindow("a"), FakeWindow("b")
+    layout.add_client(a)
+    layout.add_client(b)
+    layout.focus(b)
+    layout.move_to_end()
+    row = layout.rows[0]
+    assert [col.window.name for col in row.columns] == ["a", "b"]
+    assert row.active_index == 1
+
+
+def test_move_to_start_and_end_are_noops_on_a_single_column_row():
+    layout = make_layout()
+    a = FakeWindow("a")
+    layout.add_client(a)
+    layout.move_to_start()
+    layout.move_to_end()
+    row = layout.rows[0]
+    assert [col.window.name for col in row.columns] == ["a"]
+    assert row.active_index == 0
