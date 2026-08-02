@@ -410,6 +410,44 @@ class Scrolling(Layout):
             self._notify_change()
 
     @expose_command()
+    def bulk_grow_width(self) -> None:
+        """Step every column in the active row to the next width preset
+        together, using the active column's current preset as the
+        reference point for which step to take."""
+        row = self.rows[self.active_row_index]
+        col = row.active_column
+        if col is None:
+            return
+        idx = self.width_presets.index(col.width_fraction)
+        if idx < len(self.width_presets) - 1:
+            new_fraction = self.width_presets[idx + 1]
+            for c in row.columns:
+                c.width_fraction = new_fraction
+                c.pre_maximize_fraction = None
+            self._scroll_into_view(row)
+            self.group.layout_all()
+            self._notify_change()
+
+    @expose_command()
+    def bulk_shrink_width(self) -> None:
+        """Step every column in the active row to the previous width
+        preset together, using the active column's current preset as the
+        reference point for which step to take."""
+        row = self.rows[self.active_row_index]
+        col = row.active_column
+        if col is None:
+            return
+        idx = self.width_presets.index(col.width_fraction)
+        if idx > 0:
+            new_fraction = self.width_presets[idx - 1]
+            for c in row.columns:
+                c.width_fraction = new_fraction
+                c.pre_maximize_fraction = None
+            self._scroll_into_view(row)
+            self.group.layout_all()
+            self._notify_change()
+
+    @expose_command()
     def reset_width(self) -> None:
         row = self.rows[self.active_row_index]
         col = row.active_column

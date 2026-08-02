@@ -956,3 +956,81 @@ def test_move_to_start_and_end_are_noops_on_a_single_column_row():
     row = layout.rows[0]
     assert [col.window.name for col in row.columns] == ["a"]
     assert row.active_index == 0
+
+
+def test_bulk_grow_width_resizes_every_column_in_the_row():
+    layout = make_layout()
+    a, b, c = FakeWindow("a"), FakeWindow("b"), FakeWindow("c")
+    layout.add_client(a)
+    layout.add_client(b)
+    layout.add_client(c)
+    layout.focus(a)
+    row = layout.rows[0]
+    assert [col.width_fraction for col in row.columns] == [0.5, 0.5, 0.5]
+
+    layout.bulk_grow_width()
+
+    assert [col.width_fraction for col in row.columns] == [2 / 3, 2 / 3, 2 / 3]
+
+
+def test_bulk_shrink_width_resizes_every_column_in_the_row():
+    layout = make_layout()
+    a, b = FakeWindow("a"), FakeWindow("b")
+    layout.add_client(a)
+    layout.add_client(b)
+    layout.focus(a)
+    row = layout.rows[0]
+
+    layout.bulk_shrink_width()
+
+    assert [col.width_fraction for col in row.columns] == [1 / 3, 1 / 3]
+
+
+def test_bulk_grow_width_clamps_at_the_top_preset_without_mutating_the_row():
+    layout = make_layout()
+    a, b = FakeWindow("a"), FakeWindow("b")
+    layout.add_client(a)
+    layout.add_client(b)
+    layout.focus(a)
+    row = layout.rows[0]
+    layout.grow_width()
+    layout.grow_width()
+    assert row.active_column.width_fraction == 1.0
+    row.columns[1].width_fraction = 1 / 3  # distinct value, to prove it's untouched
+
+    layout.bulk_grow_width()
+
+    assert row.columns[0].width_fraction == 1.0
+    assert row.columns[1].width_fraction == 1 / 3
+
+
+def test_bulk_shrink_width_clamps_at_the_bottom_preset_without_mutating_the_row():
+    layout = make_layout()
+    a, b = FakeWindow("a"), FakeWindow("b")
+    layout.add_client(a)
+    layout.add_client(b)
+    layout.focus(a)
+    row = layout.rows[0]
+    layout.shrink_width()
+    assert row.active_column.width_fraction == 1 / 3
+    row.columns[1].width_fraction = 1.0  # distinct value, to prove it's untouched
+
+    layout.bulk_shrink_width()
+
+    assert row.columns[0].width_fraction == 1 / 3
+    assert row.columns[1].width_fraction == 1.0
+
+
+def test_bulk_resize_clears_pre_maximize_fraction_on_every_column():
+    layout = make_layout()
+    a, b = FakeWindow("a"), FakeWindow("b")
+    layout.add_client(a)
+    layout.add_client(b)
+    layout.focus(a)
+    row = layout.rows[0]
+    row.columns[1].pre_maximize_fraction = 0.5  # simulate b having been maximized
+
+    layout.bulk_grow_width()
+
+    assert row.columns[0].pre_maximize_fraction is None
+    assert row.columns[1].pre_maximize_fraction is None
