@@ -95,7 +95,7 @@ def test_build_popup_constructs_grid_with_correct_structure():
     # July 2026 needs 6 grid rows (header + 5 weeks) plus the title row.
     assert popup.rows == calendar_popup.TITLE_ROW_SPAN + 6
     assert popup.cols == 7
-    assert len(popup.controls) == 6
+    assert len(popup.controls) == 7
 
 
 def test_build_popup_sizes_itself_to_the_requested_months_grid():
@@ -121,7 +121,7 @@ def test_build_popup_controls_are_named_for_update_controls():
     popup = calendar_popup._build_popup(None)
     names = {c.name for c in popup.controls}
     assert names == {
-        'prev_year', 'prev_month', 'title', 'next_month', 'next_year', 'body',
+        'title_bg', 'prev_year', 'prev_month', 'title', 'next_month', 'next_year', 'body',
     }
 
 

@@ -141,15 +141,18 @@ Y_OFFSET = 47
 TITLE_ROW_SPAN = 1
 # Gap between the title row and the day grid.
 TITLE_BODY_GAP = MARGIN // 2
+# Gap between the title container's own edge and the buttons/text inside
+# it -- distinct from MARGIN, which is the gap between the popup's outer
+# border and the container.
+TITLE_BAR_PADDING = 6
+TITLE_BAR_RADIUS = 8
 
-ARROW_FONTSIZE = 19
-TITLE_FONTSIZE = 19
-GRID_FONTSIZE = 18
+FONTSIZE = 18
 
-PREV_YEAR_LABEL = '«'  # «
-PREV_MONTH_LABEL = '‹'  # ‹
-NEXT_MONTH_LABEL = '›'  # ›
-NEXT_YEAR_LABEL = '»'  # »
+PREV_YEAR_LABEL = ''  # «
+PREV_MONTH_LABEL = ''  # ‹
+NEXT_MONTH_LABEL = ''  # ›
+NEXT_YEAR_LABEL = ''  # »
 
 
 ROW_ORDER = ('prev_year', 'prev_month', 'title', 'next_month', 'next_year')
@@ -172,7 +175,7 @@ def _fit_popup_to_content(popup, qtile) -> None:
 
     # The grid is monospace and by far the widest control (7 columns of
     # day numbers) -- measure its natural, unwrapped width and size
-    # every control's column off of that, so width tracks GRID_FONTSIZE
+    # every control's column off of that, so width tracks FONTSIZE
     # the same way height already tracks row count.
     body.layout.reset_width()
     body_width = body.layout.width
@@ -189,15 +192,34 @@ def _fit_popup_to_content(popup, qtile) -> None:
 
     title_height = by_name['title'].layout.height
     body_height = body.layout.height
+    title_bar_height = title_height + 2 * TITLE_BAR_PADDING
 
+    title_bg = by_name['title_bg']
+    title_bg.offsetx = MARGIN
+    title_bg.offsety = MARGIN
+    title_bg.width = new_width - 2 * MARGIN
+    title_bg.height = title_bar_height
+
+    # Buttons/title are inset from the container's edges by
+    # TITLE_BAR_PADDING on every side (not filling the bar) -- computed
+    # with their own, slightly narrower column width so all 4 arrow
+    # buttons stay exactly the same width as each other, rather than
+    # only shrinking the outermost two and leaving the inner two full
+    # width.
+    row0_usable_width = title_bg.width - 2 * TITLE_BAR_PADDING
+    row0_col_width = row0_usable_width / 7
     for name in ROW_ORDER:
-        by_name[name].offsety = MARGIN
-        by_name[name].height = title_height
+        control = by_name[name]
+        control.offsetx = MARGIN + TITLE_BAR_PADDING + int(control.col * row0_col_width)
+        control.width = int(control.col_span * row0_col_width)
+        control.layout.width = control.width
+        control.offsety = MARGIN + TITLE_BAR_PADDING
+        control.height = title_height
 
-    body.offsety = MARGIN + title_height + TITLE_BODY_GAP
+    body.offsety = MARGIN + title_bar_height + TITLE_BODY_GAP
     body.height = body_height
 
-    new_height = MARGIN + title_height + TITLE_BODY_GAP + body_height + MARGIN
+    new_height = MARGIN + title_bar_height + TITLE_BODY_GAP + body_height + MARGIN
     popup.popup.height = new_height
     popup.height = new_height
 
@@ -240,14 +262,17 @@ def _arrow(text, name, col, callback):
         markup=True,
         row=0, col=col,
         h_align='center',
-        v_align='top',
-        fontsize=ARROW_FONTSIZE,
+        v_align='middle',
+        fontsize=FONTSIZE,
         foreground=theme['foreground'],
-        # Darker title-row background, like the bar's window-name widget.
+        # Matches title_bg's own colour exactly -- a control's paint()
+        # always fills its own background first (falling back to the
+        # popup's outer background if unset, which would otherwise punch
+        # a dark-navy hole in the container at rest), and since this
+        # matches the container underneath, the button's own corner
+        # rounding is invisible at rest and only shows on hover, where
+        # `highlight`'s different colour makes the rounded chip visible.
         background=theme['alt_background'],
-        # highlight_method defaults to 'block', painting this colour as
-        # a background rect behind the glyph on hover -- alongside the
-        # bold swap above.
         highlight=ARROW_HOVER_BACKGROUND,
         mouse_callbacks={'Button1': callback},
     )
@@ -316,6 +341,15 @@ def _build_popup(qtile, month=None, year=None, on_navigate=None) -> PopupGridLay
             'step': ['Tab'],
         },
         controls=[
+            # Drawn first (bottom layer) -- the shared title-row container
+            # background, with the buttons/title painted over it.
+            PopupText(
+                text='',
+                name='title_bg',
+                row=0, col=0, col_span=7,
+                background=theme['alt_background'],
+                highlight_radius=TITLE_BAR_RADIUS,
+            ),
             _arrow(PREV_YEAR_LABEL, 'prev_year', 0, _arrow_callback(delta_years=-1)),
             _arrow(PREV_MONTH_LABEL, 'prev_month', 1, _arrow_callback(delta_months=-1)),
             _ClickableText(
@@ -324,10 +358,10 @@ def _build_popup(qtile, month=None, year=None, on_navigate=None) -> PopupGridLay
                 markup=True,
                 row=0, col=2, col_span=3,
                 h_align='center',
-                v_align='top',
-                fontsize=TITLE_FONTSIZE,
+                v_align='middle',
+                fontsize=FONTSIZE,
                 foreground=theme['foreground'],
-                # Darker title-row background, like the bar's window-name widget.
+                # See the matching comment in _arrow().
                 background=theme['alt_background'],
                 # Force this control focusable so the popup grabs keyboard
                 # focus (PopupGridLayout only wires up Escape/keyboard
@@ -351,7 +385,7 @@ def _build_popup(qtile, month=None, year=None, on_navigate=None) -> PopupGridLay
                 row_span=grid_rows,
                 h_align='center',
                 v_align='top',
-                fontsize=GRID_FONTSIZE,
+                fontsize=FONTSIZE,
                 foreground=theme['foreground'],
             ),
         ],
