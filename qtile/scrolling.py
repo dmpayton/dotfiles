@@ -326,14 +326,18 @@ class Scrolling(Layout):
 
     @expose_command()
     def toggle_center_focus(self) -> None:
-        """Flip center_focused_column and immediately re-apply it to the
-        active row's scroll position."""
+        """Flip center_focused_column and immediately re-apply it to every
+        row's scroll position (not just the active row) -- otherwise rows
+        you're not currently on keep a stale centered x_offset that never
+        gets corrected until you happen to re-focus a column whose position
+        doesn't already fall inside the stale window."""
         self.center_focused_column = not self.center_focused_column
-        # When toggling to edge-align, reset x_offset to force the edge-align
-        # logic to recalculate from scratch
-        if not self.center_focused_column:
-            self.rows[self.active_row_index].x_offset = 0
-        self._scroll_into_view(self.rows[self.active_row_index])
+        for row in self.rows:
+            # When toggling to edge-align, reset x_offset to force the
+            # edge-align logic to recalculate from scratch
+            if not self.center_focused_column:
+                row.x_offset = 0
+            self._scroll_into_view(row)
         self.group.layout_all()
         self._notify_change()
 

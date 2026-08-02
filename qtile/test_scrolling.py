@@ -746,6 +746,10 @@ def test_notify_fires_for_layout_all_commands():
     assert calls == [1, 1, 1, 1]
     layout.normalize()
     assert calls == [1, 1, 1, 1, 1]
+    layout.bulk_grow_width()
+    assert calls == [1, 1, 1, 1, 1, 1]
+    layout.bulk_shrink_width()
+    assert calls == [1, 1, 1, 1, 1, 1, 1]
 
 
 def test_notify_fires_for_row_switching_and_shuffle_commands():
@@ -784,6 +788,34 @@ def test_notify_fires_for_shuffle_left_right_and_move_commands():
     assert calls == [1, 1, 1]
     layout.move_up()
     assert calls == [1, 1, 1, 1]
+
+
+def test_notify_fires_for_move_to_start_and_move_to_end_commands():
+    layout = make_layout()
+    a, b, c = FakeWindow("a"), FakeWindow("b"), FakeWindow("c")
+    for w in (a, b, c):
+        layout.add_client(w)
+    layout.focus(c)
+    calls = []
+    layout.set_change_listener(lambda: calls.append(1))
+
+    layout.move_to_start()  # c starts last: takes effect
+    assert calls == [1]
+    layout.move_to_end()  # c is now first, not last: takes effect
+    assert calls == [1, 1]
+
+
+def test_notify_fires_for_toggle_center_focus():
+    layout = make_layout()
+    a = FakeWindow("a")
+    layout.add_client(a)
+    calls = []
+    layout.set_change_listener(lambda: calls.append(1))
+
+    layout.toggle_center_focus()
+    assert calls == [1]
+    layout.toggle_center_focus()
+    assert calls == [1, 1]
 
 
 def test_notify_fires_for_remove():
@@ -895,6 +927,60 @@ def test_toggle_center_focus_flips_the_flag_and_rescrolls():
 
     assert layout.center_focused_column is False
     assert layout.rows[0].x_offset == 600
+
+
+def test_toggle_center_focus_resets_stale_offsets_on_every_row_not_just_active():
+    """Regression test: toggling centering off used to only reset/rescroll
+    the active row, leaving other rows' x_offset stuck at whatever stale
+    centered value they last had. Since a column already inside that stale
+    window doesn't trigger either edge-align branch in _scroll_into_view,
+    the row would stay visibly center-scrolled even with centering off,
+    until the user happened to focus a column that fell outside the stale
+    window. toggle_center_focus() must correct every row up front."""
+    layout = make_layout()
+    row0_windows = [FakeWindow(f"r0-{i}") for i in range(4)]
+    row1_windows = [FakeWindow(f"r1-{i}") for i in range(4)]
+    all_win = row0_windows + row1_windows
+    for w in row0_windows:
+        layout.add_client(w)
+        render(layout, all_win)
+    layout.active_row_index = 1
+    for w in row1_windows:
+        layout.add_client(w)
+        render(layout, all_win)
+
+    # Move to the last column in each row and enable centering, so both
+    # rows end up with a non-zero, non-default x_offset.
+    layout.active_row_index = 0
+    layout.focus(row0_windows[0])
+    layout.right()
+    layout.right()
+    layout.active_row_index = 1
+    layout.focus(row1_windows[0])
+    layout.right()
+    layout.right()
+    render(layout, all_win)
+
+    layout.toggle_center_focus()  # enable centering while row 1 is active
+    render(layout, all_win)
+    assert layout.center_focused_column is True
+    assert layout.rows[0].x_offset == 900
+    assert layout.rows[1].x_offset == 900
+
+    # Switch to row 0 without re-centering it (simulates a row nobody has
+    # revisited since centering was turned on).
+    layout.active_row_index = 0
+    render(layout, all_win)
+    assert layout.rows[0].x_offset == 900  # still stale-centered
+
+    # Toggle centering off while row 0 is active: row 1's offset must also
+    # be corrected even though it isn't the active row.
+    layout.toggle_center_focus()
+    render(layout, all_win)
+
+    assert layout.center_focused_column is False
+    assert layout.rows[0].x_offset == 600
+    assert layout.rows[1].x_offset == 600
 
 
 def test_move_to_start_moves_active_column_to_the_front():
