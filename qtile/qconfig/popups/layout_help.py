@@ -4,7 +4,7 @@ from libqtile.config import Key
 from libqtile.lazy import lazy
 from qtile_extras.popup.toolkit import PopupGridLayout, PopupText
 
-from variables import theme
+from qconfig.variables import theme
 
 MOD_DISPLAY = {'mod4': 'mod'}
 

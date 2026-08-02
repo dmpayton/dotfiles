@@ -9,7 +9,7 @@ from libqtile.backend.x11.xkeysyms import keysyms
 from libqtile.lazy import lazy
 from qtile_extras.popup.toolkit import PopupGridLayout, PopupText
 
-from variables import theme
+from qconfig.variables import theme
 
 MONTH_COLOR = theme['urgent']
 TODAY_COLOR = theme['urgent']

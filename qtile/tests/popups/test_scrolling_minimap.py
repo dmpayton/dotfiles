@@ -1,7 +1,7 @@
 from libqtile.config import ScreenRect
 
-import minimap_popup
-import scrolling
+from qconfig.popups import scrolling_minimap as minimap_popup
+from qconfig import scrolling
 
 SCREEN = ScreenRect(0, 0, 1200, 800)
 

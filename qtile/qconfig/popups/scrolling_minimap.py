@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from scrolling import Scrolling
+from qconfig.scrolling import Scrolling
 
 
 @dataclass
@@ -58,7 +58,7 @@ from libqtile import hook
 from libqtile.lazy import lazy
 from qtile_extras.popup.toolkit import PopupAbsoluteLayout, PopupText
 
-from variables import theme
+from qconfig.variables import theme
 
 # SCREEN_HEIGHT is the one fixed anchor everything else scales from:
 # a row's track is always exactly SCREEN_HEIGHT pixels tall, representing

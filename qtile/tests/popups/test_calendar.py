@@ -1,6 +1,6 @@
 import datetime
 
-import calendar_popup
+from qconfig.popups import calendar as calendar_popup
 
 JULY_2026 = (
     '      July 2026     \n'

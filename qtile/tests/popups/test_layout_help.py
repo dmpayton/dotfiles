@@ -1,8 +1,8 @@
 from libqtile.config import Key
 from libqtile.lazy import lazy
 
-import layout_help
-from layout_help import _build_popup, _group_by_category
+from qconfig.popups import layout_help
+from qconfig.popups.layout_help import _build_popup, _group_by_category
 
 
 class FakeLayout:
