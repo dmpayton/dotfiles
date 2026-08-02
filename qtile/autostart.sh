@@ -1,7 +1,7 @@
 #!/bin/sh
 
 xfsettingsd &
-picom &
+# picom &
 dunst &
 # cbatticon --critical-level 3 --command-critical-level "systemctl suspend" &
 xfce4-power-manager &
