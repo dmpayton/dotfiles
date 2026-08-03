@@ -489,3 +489,18 @@ def test_show_is_a_noop_on_a_non_scrolling_layout():
     returns a callable LazyCall without raising."""
     show_minimap = ScrollingMinimapPopup().show()
     assert show_minimap is not None
+
+
+def test_on_layout_change_is_the_same_bound_method_across_show_calls():
+    """hook.subscribe/unsubscribe match by identity -- if show() is ever
+    called more than once for the same instance (e.g. bound to two
+    different triggers), a later _close() must be able to unsubscribe
+    exactly what an earlier show() subscribed. Bound methods on the same
+    instance compare equal across accesses, unlike a fresh closure
+    defined inside show() would."""
+    popup_config = ScrollingMinimapPopup()
+    popup_config.show()
+    first = popup_config._on_layout_change
+    popup_config.show()
+    second = popup_config._on_layout_change
+    assert first == second

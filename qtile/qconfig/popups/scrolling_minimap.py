@@ -251,6 +251,34 @@ class ScrollingMinimapPopup(Configurable):
             controls=controls,
         )
 
+    def _redraw(self) -> None:
+        layout = self._layout
+        qtile = self._qtile
+        old_popup = self._popup
+
+        popup = self._build_popup(qtile, layout)
+        self._popup = popup
+        popup.show(x=self.x_offset, y=self.y_offset, relative_to=3, relative_to_bar=False)
+
+        if old_popup is not None:
+            old_popup.kill()
+
+    def _on_layout_change(self, new_layout, group) -> None:
+        if self._layout is not None and new_layout is not self._layout:
+            self._close()
+
+    def _close(self) -> None:
+        layout = self._layout
+        popup = self._popup
+        if layout is not None:
+            layout.clear_change_listener()
+        if popup is not None and not popup._killed:
+            popup.kill()
+        hook.unsubscribe.layout_change(self._on_layout_change)
+        self._popup = None
+        self._layout = None
+        self._qtile = None
+
     def show(self):
         """Build the mod+grave callback. Toggle behaviour: closing an
         open popup on a second press. While open, the popup registers
@@ -258,39 +286,11 @@ class ScrollingMinimapPopup(Configurable):
         rebuilds on every change, and auto-closes if you cycle to a
         different layout."""
 
-        def _redraw() -> None:
-            layout = self._layout
-            qtile = self._qtile
-            old_popup = self._popup
-
-            popup = self._build_popup(qtile, layout)
-            self._popup = popup
-            popup.show(x=self.x_offset, y=self.y_offset, relative_to=3, relative_to_bar=False)
-
-            if old_popup is not None:
-                old_popup.kill()
-
-        def _on_layout_change(new_layout, group) -> None:
-            if self._layout is not None and new_layout is not self._layout:
-                _close()
-
-        def _close() -> None:
-            layout = self._layout
-            popup = self._popup
-            if layout is not None:
-                layout.clear_change_listener()
-            if popup is not None and not popup._killed:
-                popup.kill()
-            hook.unsubscribe.layout_change(_on_layout_change)
-            self._popup = None
-            self._layout = None
-            self._qtile = None
-
         @lazy.function
         def _show(qtile):
             popup = self._popup
             if popup is not None and not popup._killed:
-                _close()
+                self._close()
                 return
 
             layout = qtile.current_screen.group.layout
@@ -299,8 +299,8 @@ class ScrollingMinimapPopup(Configurable):
 
             self._layout = layout
             self._qtile = qtile
-            layout.set_change_listener(_redraw)
-            hook.subscribe.layout_change(_on_layout_change)
-            _redraw()
+            layout.set_change_listener(self._redraw)
+            hook.subscribe.layout_change(self._on_layout_change)
+            self._redraw()
 
         return _show()
