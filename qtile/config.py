@@ -10,16 +10,35 @@ from libqtile.lazy import lazy
 from qtile_extras import widget
 from qtile_extras.widget.groupbox2 import GroupBoxRule
 
-from qconfig.popups.calendar import make_show_calendar
+from qconfig.popups.calendar import CalendarPopup
 from qconfig.helpers.kitty_scaling import rescale_all_screens, spawn_scaled_terminal
-from qconfig.popups.layout_help import make_show_layout_help
-from qconfig.popups.scrolling_minimap import make_show_minimap
+from qconfig.popups.layout_help import LayoutHelpPopup
+from qconfig.popups.scrolling_minimap import ScrollingMinimapPopup
 from qconfig.helpers.mouse_screen_focus import start_screen_follows_mouse
 from qconfig.helpers.screen_locks import enforce_screen_locks, load_screen_locks, make_lock_rule, toggle_screen_lock
 from qconfig.helpers.screens import move_window_to_next_screen, move_window_to_prev_screen
 from qconfig.scrolling import Scrolling
 from qconfig.helpers.sticky import toggle_sticky_windows
 from qconfig.variables import *
+
+#
+# POPUPS
+#
+
+calendar_popup = CalendarPopup(
+    month_color=theme['urgent'], today_color=theme['urgent'],
+    weekend_color=theme['accent'], weekday_color=theme['foreground'],
+    foreground=theme['foreground'], background=theme['background'],
+    alt_background=theme['alt_background'], border=theme['accent'],
+)
+scrolling_minimap_popup = ScrollingMinimapPopup(
+    focused_color=theme['foreground'], row_focus_color=theme['accent'],
+    unfocused_color=theme['disabled'], viewport_color=theme['urgent'] + 'af',
+    background=theme['background'], border=theme['accent'],
+)
+layout_help_popup = LayoutHelpPopup(
+    foreground=theme['foreground'], background=theme['background'], accent=theme['accent'],
+)
 
 #
 # HOOKS & FUNCTIONS
@@ -109,7 +128,7 @@ class Widget(object):
         padding=15,
         decorations=[widget.decorations.RectDecoration(**widget_background)],
         mouse_callbacks={
-            'Button1': make_show_calendar()()
+            'Button1': calendar_popup.show()
         },
     )
 
@@ -389,8 +408,8 @@ for idx, (label, config) in enumerate(group_setup):
     keys.append(Key([mod, 'shift'], hotkey, lazy.window.togroup(label)))
 
 # mod+slash: show keybinding help for the active layout
-keys.append(Key([mod], 'slash', make_show_layout_help()()))
-keys.append(Key([mod], 'grave', make_show_minimap()()))
+keys.append(Key([mod], 'slash', layout_help_popup.show()))
+keys.append(Key([mod], 'grave', scrolling_minimap_popup.show()))
 
 #
 # MOUSE
