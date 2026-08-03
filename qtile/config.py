@@ -277,7 +277,7 @@ screens = [
             widget.SwapGraph(graph_color='#F2C03B', fill_color='#484438', **Widget.graph),
             widget.NetGraph(graph_color='#18BAEB', fill_color='#114364', interface='wlan0', **Widget.graph),
 
-            widget.CurrentLayoutIcon(scale=.4),
+            widget.CurrentLayoutIcon(scale=.4, custom_icon_paths=[icons_dir]),
             widget.StatusNotifier(),
             widget.Systray(**Widget.systray),
 
@@ -291,7 +291,7 @@ screens = [
         top=bar.Bar(widgets=[
             widget.GroupBox2(**Widget.groupbox),
             widget.WindowName(padding=15, decorations=[widget.decorations.RectDecoration(**widget_background)]),
-            widget.CurrentLayoutIcon(scale=.4),
+            widget.CurrentLayoutIcon(scale=.4, custom_icon_paths=[icons_dir]),
             widget.Clock(**Widget.clock),
         ], **bar_defaults),
         **screen_defaults
@@ -300,7 +300,7 @@ screens = [
         top=bar.Bar(widgets=[
             widget.GroupBox2(**Widget.groupbox),
             widget.WindowName(padding=15, decorations=[widget.decorations.RectDecoration(**widget_background)]),
-            widget.CurrentLayoutIcon(scale=.4),
+            widget.CurrentLayoutIcon(scale=.4, custom_icon_paths=[icons_dir]),
             widget.Clock(**Widget.clock),
         ], **bar_defaults),
         **screen_defaults

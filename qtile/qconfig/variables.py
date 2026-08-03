@@ -15,6 +15,7 @@ mod = "mod4"
 autostart_file = '~/.config/qtile/autostart.sh'
 wallpaper_file = '~/Pictures/Wallpapers/1358904.png'
 wallpaper_mode = 'fill'
+icons_dir = '~/.config/qtile/icons'
 
 # cmd_terminal = guess_terminal()
 cmd_terminal = 'kitty'
