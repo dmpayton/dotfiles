@@ -389,7 +389,7 @@ for idx, (label, config) in enumerate(group_setup):
     keys.append(Key([mod, 'shift'], hotkey, lazy.window.togroup(label)))
 
 # mod+slash: show keybinding help for the active layout
-keys.append(Key([mod], 'slash', make_show_layout_help(keys)()))
+keys.append(Key([mod], 'slash', make_show_layout_help()()))
 keys.append(Key([mod], 'grave', make_show_minimap()()))
 
 #

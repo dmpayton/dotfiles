@@ -161,17 +161,25 @@ def _build_popup(qtile, layout, bindings: list[tuple[str, str]]) -> PopupGridLay
     )
 
 
-def make_show_layout_help(keys: list[Key]):
-    """Build the mod+slash callback. Scans `keys` once (cached in this
-    closure) and, on each call, filters by the active layout's supported
-    commands, builds a fresh popup, and shows it -- or, if a popup from a
-    previous call is still open, closes it instead (toggle behaviour)."""
+def make_show_layout_help():
+    """Build the mod+slash callback. Scans qtile's config.keys once
+    (cached in this closure) and, on each call, filters by the active
+    layout's supported commands, builds a fresh popup, and shows it --
+    or, if a popup from a previous call is still open, closes it instead
+    (toggle behaviour)."""
     cache: dict[str, list[tuple[str, str]]] = {}
     state: dict[str, PopupGridLayout | None] = {'popup': None}
 
     def _pairs() -> list[tuple[str, str]]:
         if 'pairs' not in cache:
-            cache['pairs'] = scan_layout_keys(keys)
+            # Deferred import: qtile loads the user's config file as a
+            # module named `config`, and this is only reachable once
+            # that module has fully finished loading (the first time
+            # mod+slash is actually pressed) -- a top-level import would
+            # be circular, since config.py itself imports
+            # make_show_layout_help from this module.
+            import config
+            cache['pairs'] = scan_layout_keys(config.keys)
         return cache['pairs']
 
     @lazy.function
