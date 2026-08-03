@@ -1,10 +1,9 @@
 from __future__ import annotations
 
 from libqtile.config import Key
+from libqtile.configurable import Configurable
 from libqtile.lazy import lazy
 from qtile_extras.popup.toolkit import PopupGridLayout, PopupText
-
-from qconfig.variables import theme
 
 MOD_DISPLAY = {'mod4': 'mod'}
 
@@ -83,119 +82,122 @@ def _group_by_category(
     return [(cat, items) for cat, items in groups.items() if items]
 
 
-ROW_HEIGHT = 26
-MARGIN = 10
-POPUP_WIDTH = 420
+class LayoutHelpPopup(Configurable):
+    """Build and show the mod+slash layout-keybinding-help popup."""
 
-
-def _build_popup(qtile, layout, bindings: list[tuple[str, str]]) -> PopupGridLayout:
-    title = type(layout).__name__
-    grouped = _group_by_category(bindings)
-
-    controls = [
-        PopupText(
-            text=title,
-            row=0, col=0,
-            h_align='center',
-            fontsize=14,
-            foreground=theme['foreground'],
-            # Force this control focusable so the popup grabs keyboard focus
-            # (PopupGridLayout only wires up Escape/keyboard handling when it
-            # has at least one focusable control) while keeping the focus
-            # highlight invisible against the popup's own background.
-            can_focus=True,
-            highlight=theme['background'],
-        ),
+    defaults = [
+        ("row_height", 26, "Height of each row in the popup"),
+        ("margin", 10, "Margin around the popup's edge"),
+        ("popup_width", 420, "Width of the popup"),
+        ("foreground", "#ffffff", "Text colour"),
+        ("background", "#000000", "Popup background colour"),
+        ("accent", "#ffff00", "Category header colour, popup border colour, and title hover colour"),
     ]
 
-    row = 1
-    if grouped:
-        for category, items in grouped:
-            controls.append(
-                PopupText(
-                    text=category.upper(),
-                    row=row, col=0,
-                    h_align='left',
-                    fontsize=11,
-                    foreground=theme['accent'],
-                )
-            )
-            row += 1
-            for combo, name in items:
+    def __init__(self, **config):
+        Configurable.__init__(self, **config)
+        self.add_defaults(LayoutHelpPopup.defaults)
+        self._cache: dict[str, list[tuple[str, str]]] = {}
+        self._popup: PopupGridLayout | None = None
+
+    def _pairs(self, qtile) -> list[tuple[str, str]]:
+        if 'pairs' not in self._cache:
+            self._cache['pairs'] = scan_layout_keys(qtile.config.keys)
+        return self._cache['pairs']
+
+    def _build_popup(self, qtile, layout, bindings: list[tuple[str, str]]) -> PopupGridLayout:
+        title = type(layout).__name__
+        grouped = _group_by_category(bindings)
+
+        controls = [
+            PopupText(
+                text=title,
+                row=0, col=0,
+                h_align='center',
+                fontsize=14,
+                foreground=self.foreground,
+                # Force this control focusable so the popup grabs keyboard focus
+                # (PopupGridLayout only wires up Escape/keyboard handling when it
+                # has at least one focusable control) while keeping the focus
+                # highlight invisible against the popup's own background.
+                can_focus=True,
+                highlight=self.background,
+            ),
+        ]
+
+        row = 1
+        if grouped:
+            for category, items in grouped:
                 controls.append(
                     PopupText(
-                        text=f'{combo:<20}{name}',
+                        text=category.upper(),
                         row=row, col=0,
                         h_align='left',
-                        fontsize=12,
-                        font='monospace',
-                        foreground=theme['foreground'],
+                        fontsize=11,
+                        foreground=self.accent,
                     )
                 )
                 row += 1
-    else:
-        controls.append(
-            PopupText(
-                text='No layout-specific bindings.',
-                row=row, col=0,
-                h_align='center',
-                fontsize=12,
-                foreground=theme['foreground'],
+                for combo, name in items:
+                    controls.append(
+                        PopupText(
+                            text=f'{combo:<20}{name}',
+                            row=row, col=0,
+                            h_align='left',
+                            fontsize=12,
+                            font='monospace',
+                            foreground=self.foreground,
+                        )
+                    )
+                    row += 1
+        else:
+            controls.append(
+                PopupText(
+                    text='No layout-specific bindings.',
+                    row=row, col=0,
+                    h_align='center',
+                    fontsize=12,
+                    foreground=self.foreground,
+                )
             )
+            row += 1
+
+        rows = row
+
+        return PopupGridLayout(
+            qtile,
+            rows=rows,
+            cols=1,
+            width=self.popup_width,
+            height=rows * self.row_height + 2 * self.margin,
+            margin=self.margin,
+            background=self.background,
+            border=self.accent,
+            border_width=2,
+            controls=controls,
         )
-        row += 1
 
-    rows = row
+    def show(self):
+        """Build the mod+slash callback. Scans qtile.config.keys once
+        (cached on this instance) and, on each call, filters by the
+        active layout's supported commands, builds a fresh popup, and
+        shows it -- or, if a popup from a previous call is still open,
+        closes it instead (toggle behaviour)."""
 
-    return PopupGridLayout(
-        qtile,
-        rows=rows,
-        cols=1,
-        width=POPUP_WIDTH,
-        height=rows * ROW_HEIGHT + 2 * MARGIN,
-        margin=MARGIN,
-        background=theme['background'],
-        border=theme['accent'],
-        border_width=2,
-        controls=controls,
-    )
+        @lazy.function
+        def _show(qtile):
+            popup = self._popup
+            if popup is not None and not popup._killed:
+                popup.kill()
+                self._popup = None
+                return
 
+            layout = qtile.current_screen.group.layout
+            supported = set(layout.commands())
+            bindings = [(combo, name) for combo, name in self._pairs(qtile) if name in supported]
 
-def make_show_layout_help():
-    """Build the mod+slash callback. Scans qtile's config.keys once
-    (cached in this closure) and, on each call, filters by the active
-    layout's supported commands, builds a fresh popup, and shows it --
-    or, if a popup from a previous call is still open, closes it instead
-    (toggle behaviour)."""
-    cache: dict[str, list[tuple[str, str]]] = {}
-    state: dict[str, PopupGridLayout | None] = {'popup': None}
+            popup = self._build_popup(qtile, layout, bindings)
+            self._popup = popup
+            popup.show(centered=True)
 
-    def _pairs() -> list[tuple[str, str]]:
-        if 'pairs' not in cache:
-            # Deferred import: qtile loads the user's config file as a
-            # module named `config`, and this is only reachable once
-            # that module has fully finished loading (the first time
-            # mod+slash is actually pressed) -- a top-level import would
-            # be circular, since config.py itself imports
-            # make_show_layout_help from this module.
-            import config
-            cache['pairs'] = scan_layout_keys(config.keys)
-        return cache['pairs']
-
-    @lazy.function
-    def show_layout_help(qtile):
-        popup = state['popup']
-        if popup is not None and not popup._killed:
-            popup.kill()
-            state['popup'] = None
-            return
-
-        layout = qtile.current_screen.group.layout
-        supported = set(layout.commands())
-        bindings = [(combo, name) for combo, name in _pairs() if name in supported]
-
-        popup = _build_popup(qtile, layout, bindings)
-        state['popup'] = popup
-        popup.show(centered=True)
-
-    return show_layout_help
+        return _show()
