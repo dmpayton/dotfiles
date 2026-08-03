@@ -1,6 +1,7 @@
 from libqtile.config import ScreenRect
 
 from qconfig.popups import scrolling_minimap as minimap_popup
+from qconfig.popups.scrolling_minimap import ScrollingMinimapPopup
 from qconfig import scrolling
 
 SCREEN = ScreenRect(0, 0, 1200, 800)
@@ -152,9 +153,7 @@ def test_geometry_viewport_reflects_scroll_position():
     geometry = minimap_popup.build_minimap_geometry(layout)
 
     # 3 columns * 0.5 * 1200px = 600px each, total row width 1800px.
-    # After scrolling to the 3rd column, x_offset == 600 (see
-    # test_scrolling.py's test_configure_hides_columns_fully_off_screen
-    # for the identical scroll math worked out in detail). Screen width
+    # After scrolling to the 3rd column, x_offset == 600. Screen width
     # is 1200px, so start == 600/1200 == 0.5 screens, and the viewport
     # always spans exactly one screen (end == start + 1.0).
     assert geometry[0].viewport == (600 / 1200, 600 / 1200 + 1.0)
@@ -209,10 +208,11 @@ def test_build_popup_omits_the_inactive_trailing_empty_row_from_height():
     layout.add_client(a)
     render(layout, [a])  # trailing empty row exists but isn't active
 
-    popup = minimap_popup._build_popup(None, layout)
+    popup_config = ScrollingMinimapPopup()
+    popup = popup_config._build_popup(None, layout)
 
-    track_height = minimap_popup.SCREEN_HEIGHT
-    expected_height = 2 * minimap_popup.MARGIN + track_height
+    track_height = popup_config.screen_height
+    expected_height = 2 * popup_config.margin + track_height
     assert popup.height == expected_height
 
 
@@ -224,11 +224,12 @@ def test_build_popup_makes_one_band_per_visible_scrolling_row():
     layout.add_client(b)
     render(layout, [a, b])
 
-    popup = minimap_popup._build_popup(None, layout)
+    popup_config = ScrollingMinimapPopup()
+    popup = popup_config._build_popup(None, layout)
 
-    track_height = minimap_popup.SCREEN_HEIGHT
+    track_height = popup_config.screen_height
     # 2 populated Scrolling rows, both shown regardless of which is active.
-    expected_height = 2 * minimap_popup.MARGIN + 2 * track_height + minimap_popup.GAP
+    expected_height = 2 * popup_config.margin + 2 * track_height + popup_config.gap
     assert popup.height == expected_height
 
 
@@ -253,6 +254,43 @@ def test_content_width_falls_back_to_a_default_aspect_before_any_configure():
     assert width == round(screen_height * minimap_popup.DEFAULT_ASPECT_RATIO)
 
 
+class FakeScreen:
+    def __init__(self, width, height):
+        self.width = width
+        self.height = height
+
+
+class FakeQtile:
+    def __init__(self, screen):
+        self.current_screen = screen
+
+
+def test_content_width_prefers_live_qtile_current_screen_before_layout_configured():
+    """Before the layout has ever been configured against a real screen,
+    a live qtile instance's actual current screen dimensions should be
+    used instead of the hardcoded DEFAULT_ASPECT_RATIO guess."""
+    layout = make_layout()
+    qtile = FakeQtile(FakeScreen(1600, 900))
+
+    screen_height = 200
+    width = minimap_popup._content_width(layout, screen_height, qtile)
+
+    assert width == round(screen_height * (1600 / 900))
+
+
+def test_content_width_prefers_the_layouts_own_configured_screen_over_qtiles():
+    layout = make_layout()
+    a = FakeWindow("a")
+    layout.add_client(a)
+    render(layout, [a])  # SCREEN = ScreenRect(0, 0, 1200, 800)
+    qtile = FakeQtile(FakeScreen(1600, 900))  # different from the layout's own screen
+
+    screen_height = 200
+    width = minimap_popup._content_width(layout, screen_height, qtile)
+
+    assert width == round(screen_height * (1200 / 800))
+
+
 def test_build_popup_scales_columns_to_true_screen_width_not_the_row_total():
     """width_fraction is a fraction of one screen width, and
     content_width represents exactly one screen -- a single window at
@@ -266,18 +304,19 @@ def test_build_popup_scales_columns_to_true_screen_width_not_the_row_total():
     layout.shrink_width()  # 1/3 preset
     render(layout, [a])
 
-    popup = minimap_popup._build_popup(None, layout)
+    popup_config = ScrollingMinimapPopup()
+    popup = popup_config._build_popup(None, layout)
 
-    content_width = minimap_popup._content_width(layout, minimap_popup.SCREEN_HEIGHT)
+    content_width = minimap_popup._content_width(layout, popup_config.screen_height)
     col = next(c for c in popup.controls if c.name == "row0_col0")
     span_width = round((1 / 3) * content_width)
-    assert col.width == max(1, span_width - minimap_popup.GAP)
+    assert col.width == max(1, span_width - popup_config.gap)
 
 
 def test_build_popup_colors_focus_by_row_activeness():
     """The layout's truly active column (active row + row's own focus)
-    is blue (foreground); another row's own remembered focus is pink
-    (accent); everything else is the plain unfocused colour."""
+    uses focused_color; another row's own remembered focus uses
+    row_focus_color; everything else uses unfocused_color."""
     layout = make_layout()
     a, b, c = FakeWindow("a"), FakeWindow("b"), FakeWindow("c")
     layout.add_client(a)
@@ -286,15 +325,18 @@ def test_build_popup_colors_focus_by_row_activeness():
     layout.add_client(c)
     render(layout, [a, b, c])
 
-    popup = minimap_popup._build_popup(None, layout)
+    popup_config = ScrollingMinimapPopup(
+        focused_color='#111111', row_focus_color='#222222', unfocused_color='#333333',
+    )
+    popup = popup_config._build_popup(None, layout)
 
     row0_col0 = next(c for c in popup.controls if c.name == "row0_col0")
     row0_col1 = next(c for c in popup.controls if c.name == "row0_col1")
     row1_col0 = next(c for c in popup.controls if c.name == "row1_col0")
 
-    assert row0_col0.background == minimap_popup.theme['disabled']
-    assert row0_col1.background == minimap_popup.theme['accent']
-    assert row1_col0.background == minimap_popup.theme['foreground']
+    assert row0_col0.background == '#333333'
+    assert row0_col1.background == '#222222'
+    assert row1_col0.background == '#111111'
 
 
 def test_build_popup_expands_to_fit_a_row_wider_than_one_screen():
@@ -307,11 +349,12 @@ def test_build_popup_expands_to_fit_a_row_wider_than_one_screen():
         layout.add_client(w)
     render(layout, windows)
 
-    popup = minimap_popup._build_popup(None, layout)
+    popup_config = ScrollingMinimapPopup()
+    popup = popup_config._build_popup(None, layout)
 
-    screen_width = minimap_popup._content_width(layout, minimap_popup.SCREEN_HEIGHT)
+    screen_width = minimap_popup._content_width(layout, popup_config.screen_height)
     expected_content_width = round(2.0 * screen_width)
-    assert popup.width == expected_content_width + 2 * minimap_popup.MARGIN
+    assert popup.width == expected_content_width + 2 * popup_config.margin
 
     col_controls = sorted(
         (c for c in popup.controls if c.name.startswith("row0_col")),
@@ -320,7 +363,7 @@ def test_build_popup_expands_to_fit_a_row_wider_than_one_screen():
     last = col_controls[-1]
     # The last column ends at (or before) the popup's own right edge --
     # nothing is clipped past the popup's bounds.
-    assert last.pos_x + last.width <= popup.width - minimap_popup.MARGIN
+    assert last.pos_x + last.width <= popup.width - popup_config.margin
 
 
 def test_build_popup_control_count_matches_columns_plus_viewport():
@@ -332,7 +375,8 @@ def test_build_popup_control_count_matches_columns_plus_viewport():
     layout.right()
     render(layout, [a, b])
 
-    popup = minimap_popup._build_popup(None, layout)
+    popup_config = ScrollingMinimapPopup()
+    popup = popup_config._build_popup(None, layout)
 
     # Row 0: 2 column segments + 1 viewport background block (it's
     # active and has columns). Row 1 (trailing empty, inactive): hidden.
@@ -346,11 +390,12 @@ def test_build_popup_draws_viewport_as_a_background_block_behind_columns():
     layout.add_client(b)
     render(layout, [a, b])
 
-    popup = minimap_popup._build_popup(None, layout)
+    popup_config = ScrollingMinimapPopup()
+    popup = popup_config._build_popup(None, layout)
 
     viewport = next(c for c in popup.controls if c.name == "row0_viewport")
-    assert viewport.background == minimap_popup.VIEWPORT_COLOR
-    assert viewport.height == minimap_popup.SCREEN_HEIGHT
+    assert viewport.background == popup_config.viewport_color
+    assert viewport.height == popup_config.screen_height
     # Drawn before the column controls, so it sits behind them.
     viewport_index = popup.controls.index(viewport)
     col_index = next(i for i, c in enumerate(popup.controls) if c.name == "row0_col0")
@@ -368,16 +413,17 @@ def test_build_popup_viewport_is_always_exactly_one_screen_wide():
     layout.shrink_width()  # 1/3 preset
     render(layout, [a])
 
-    popup = minimap_popup._build_popup(None, layout)
+    popup_config = ScrollingMinimapPopup()
+    popup = popup_config._build_popup(None, layout)
 
-    screen_width = minimap_popup._content_width(layout, minimap_popup.SCREEN_HEIGHT)
+    screen_width = minimap_popup._content_width(layout, popup_config.screen_height)
     viewport = next(c for c in popup.controls if c.name == "row0_viewport")
     assert viewport.width == screen_width
 
 
 def test_build_popup_disables_escape_close():
-    """Escape closing the popup directly (bypassing make_show_minimap's
-    own _close()) would leak the registered change listener and
+    """Escape closing the popup directly (bypassing show()'s own
+    _close()) would leak the registered change listener and
     layout_change hook subscription -- see the comment on the
     PopupAbsoluteLayout(...) call in _build_popup."""
     layout = make_layout()
@@ -385,7 +431,7 @@ def test_build_popup_disables_escape_close():
     layout.add_client(a)
     render(layout, [a])
 
-    popup = minimap_popup._build_popup(None, layout)
+    popup = ScrollingMinimapPopup()._build_popup(None, layout)
 
     assert popup.keys['close'] == []
 
@@ -401,7 +447,7 @@ def test_build_popup_disables_keyboard_navigation():
     layout.add_client(a)
     render(layout, [a])
 
-    popup = minimap_popup._build_popup(None, layout)
+    popup = ScrollingMinimapPopup()._build_popup(None, layout)
 
     assert popup.keyboard_navigation is False
 
@@ -412,7 +458,7 @@ def test_build_popup_hides_the_trailing_empty_row_when_inactive():
     layout.add_client(a)
     render(layout, [a])  # active_row_index == 0, row 1 is the trailing empty row
 
-    popup = minimap_popup._build_popup(None, layout)
+    popup = ScrollingMinimapPopup()._build_popup(None, layout)
 
     names = {c.name for c in popup.controls}
     assert not any(n.startswith("row1_") for n in names)
@@ -425,21 +471,21 @@ def test_build_popup_shows_only_a_viewport_block_for_an_active_empty_row():
     layout.active_row_index = 1
     render(layout, [a])
 
-    popup = minimap_popup._build_popup(None, layout)
+    popup_config = ScrollingMinimapPopup()
+    popup = popup_config._build_popup(None, layout)
 
     names = {c.name for c in popup.controls}
     assert "row1_viewport" in names
     assert not any(n.startswith("row1_col") for n in names)
     viewport = next(c for c in popup.controls if c.name == "row1_viewport")
-    screen_width = minimap_popup._content_width(layout, minimap_popup.SCREEN_HEIGHT)
+    screen_width = minimap_popup._content_width(layout, popup_config.screen_height)
     assert viewport.width == screen_width
-    assert not any(n.startswith("row1_col") for n in names)
 
 
-def test_make_show_minimap_is_a_noop_on_a_non_scrolling_layout():
+def test_show_is_a_noop_on_a_non_scrolling_layout():
     """Can't easily fake a full qtile.current_screen.group.layout chain
     here without a live qtile instance -- this is exercised end-to-end
-    only via manual Xephyr verification. This test just confirms the
-    factory returns a callable LazyCall without raising."""
-    show_minimap = minimap_popup.make_show_minimap()
+    only via manual Xephyr verification. This test just confirms .show()
+    returns a callable LazyCall without raising."""
+    show_minimap = ScrollingMinimapPopup().show()
     assert show_minimap is not None
