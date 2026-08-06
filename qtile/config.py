@@ -15,7 +15,10 @@ from qconfig.helpers.kitty_scaling import rescale_all_screens, spawn_scaled_term
 from qconfig.popups.layout_help import LayoutHelpPopup
 from qconfig.popups.scrolling_minimap import ScrollingMinimapPopup
 from qconfig.helpers.mouse_screen_focus import start_screen_follows_mouse
-from qconfig.helpers.screen_locks import enforce_screen_locks, load_screen_locks, make_lock_rule, toggle_screen_lock
+from qconfig.helpers.screen_locks import (
+    enforce_screen_locks, load_screen_locks, make_lock_rule, next_group_skip_locked,
+    prev_group_skip_locked, toggle_screen_lock,
+)
 from qconfig.helpers.screens import move_window_to_next_screen, move_window_to_prev_screen
 from qconfig.scrolling import Scrolling
 from qconfig.helpers.sticky import toggle_sticky_windows
@@ -190,9 +193,9 @@ keys = [
     Key([mod, 'shift'], 'Up', lazy.layout.shuffle_up()),
     Key([mod, 'shift'], 'Down', lazy.layout.shuffle_down()),
 
-    # Switch groups
-    Key([mod], 'Left', lazy.screen.prev_group()),
-    Key([mod], 'Right', lazy.screen.next_group()),
+    # Switch groups (skips over a group locked to a different screen)
+    Key([mod], 'Left', prev_group_skip_locked()),
+    Key([mod], 'Right', next_group_skip_locked()),
 
     # Cycle layouts
     Key([mod], 'Up', lazy.next_layout()),
