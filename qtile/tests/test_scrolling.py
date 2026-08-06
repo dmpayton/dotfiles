@@ -846,6 +846,32 @@ def test_layout_call_does_not_notify():
     assert calls == []
 
 
+def test_focus_change_does_not_shift_an_already_visible_neighbor_by_a_rounding_pixel():
+    # At screen_width=1463 with 5 default (0.5-fraction) columns, columns 3
+    # and 4 each independently round to 732px -- correct individually, but
+    # 732+732=1464 is 1px wider than the 1463px screen, so the two can never
+    # both be fully visible at once. Switching focus between exactly this
+    # pair must not shift the window that was already on screen; the 1px
+    # of unavoidable overlap should be absorbed by the newly-focused
+    # column instead.
+    screen = ScreenRect(0, 0, 1463, 915)
+    layout = make_layout()
+    windows = [FakeWindow(str(i)) for i in range(5)]
+    for w in windows:
+        layout.add_client(w)
+        render(layout, windows, screen_rect=screen)
+
+    layout.focus(windows[3])
+    render(layout, windows, screen_rect=screen)
+    w3_before = (windows[3].x, windows[3].width)
+
+    layout.focus(windows[4])
+    render(layout, windows, screen_rect=screen)
+    w3_after = (windows[3].x, windows[3].width)
+
+    assert w3_before == w3_after
+
+
 def test_scroll_into_view_edge_aligns_by_default():
     layout = make_layout()
     windows = [FakeWindow(str(i)) for i in range(4)]
@@ -880,6 +906,31 @@ def test_scroll_into_view_centers_the_active_column_when_enabled():
     # Column 2 spans 1200..1800 (600px wide); centering it in a 1200px
     # screen means the screen shows 900..2100, i.e. x_offset == 900.
     assert layout.rows[0].x_offset == 900
+
+
+def test_focus_change_does_not_shift_window_placement_when_row_exactly_fills_screen():
+    # At screen_width=1919, two 0.5-fraction columns each independently
+    # round to 960px (round(959.5) == 960, banker's rounding), summing to
+    # 1920 -- 1px more than the actual 1919px screen -- even though the
+    # fractions sum to exactly 1.0. That spurious overflow must not make
+    # a pure focus() call shift any window's placement.
+    screen = ScreenRect(0, 0, 1919, 800)
+    layout = make_layout()
+    a, b = FakeWindow('a'), FakeWindow('b')
+    layout.add_client(a)
+    render(layout, [a], screen_rect=screen)
+    layout.add_client(b)
+    render(layout, [a, b], screen_rect=screen)
+
+    layout.focus(a)
+    render(layout, [a, b], screen_rect=screen)
+    before = (a.x, a.width, b.x, b.width)
+
+    layout.focus(b)
+    render(layout, [a, b], screen_rect=screen)
+    after = (a.x, a.width, b.x, b.width)
+
+    assert before == after
 
 
 def test_centering_has_no_effect_when_the_row_already_fits_on_screen():

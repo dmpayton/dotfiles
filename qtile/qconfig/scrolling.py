@@ -20,9 +20,6 @@ class Column:
         # Set while maximized, to the width_fraction to restore on un-maximize.
         self.pre_maximize_fraction: float | None = None
 
-    def pixel_width(self, screen_width: int) -> int:
-        return round(self.width_fraction * screen_width)
-
 
 class Row:
     """An ordered list of Columns, scrolled horizontally as a unit."""
@@ -46,6 +43,25 @@ class Row:
             if col.window is window:
                 return i
         return None
+
+    def column_spans(self, screen_width: int) -> list[tuple[int, int]]:
+        """(pixel_offset, pixel_width) for each column, rounding the
+        running cumulative sum at each boundary rather than each column's
+        width_fraction independently -- independent rounding can make a
+        row's total pixel width overshoot screen_width by a px or more
+        even when the fractions sum to exactly 1.0 (e.g. two 0.5-fraction
+        columns on a 1919px screen each round(959.5) up to 960), which
+        would otherwise make a row appear too wide to fit and scroll
+        depending on which column is focused."""
+        spans = []
+        cumulative = 0.0
+        prev_px = 0
+        for col in self.columns:
+            cumulative += col.width_fraction
+            next_px = round(cumulative * screen_width)
+            spans.append((prev_px, next_px - prev_px))
+            prev_px = next_px
+        return spans
 
 
 class Scrolling(Layout):
@@ -88,21 +104,30 @@ class Scrolling(Layout):
         if self.rows[-1].columns:
             self.rows.append(Row())
 
+    # Two adjacent columns can each independently round to a width that's
+    # individually correct but whose sum is a pixel or so wider than the
+    # screen (cumulative per-boundary rounding error), making it impossible
+    # for both to ever be simultaneously fully visible. Tolerating that much
+    # of the focused column being clipped avoids re-scrolling -- and so
+    # shifting whatever's already on screen -- to chase an unreachable
+    # "fully visible" state.
+    _EDGE_TOLERANCE_PX = 1
+
     def _scroll_into_view(self, row: Row) -> None:
         if self._screen_rect is None or not row.columns:
             row.x_offset = 0
             return
         screen_width = self._screen_rect.width
-        left = sum(c.pixel_width(screen_width) for c in row.columns[: row.active_index])
-        width = row.columns[row.active_index].pixel_width(screen_width)
+        spans = row.column_spans(screen_width)
+        left, width = spans[row.active_index]
         right = left + width
         if self.center_focused_column:
             row.x_offset = left + width // 2 - screen_width // 2
-        elif left < row.x_offset:
+        elif left < row.x_offset - self._EDGE_TOLERANCE_PX:
             row.x_offset = left
-        elif right > row.x_offset + screen_width:
+        elif right > row.x_offset + screen_width + self._EDGE_TOLERANCE_PX:
             row.x_offset = right - screen_width
-        total_width = sum(c.pixel_width(screen_width) for c in row.columns)
+        total_width = spans[-1][0] + spans[-1][1] if spans else 0
         if total_width > screen_width:
             row.x_offset = max(0, min(row.x_offset, total_width - screen_width))
         else:
@@ -178,17 +203,13 @@ class Scrolling(Layout):
             client.hide()
             return
         col_index = row.index_of(client)
-        x = (
-            screen_rect.x
-            - row.x_offset
-            + sum(c.pixel_width(screen_rect.width) for c in row.columns[:col_index])
-        )
-        width = row.columns[col_index].pixel_width(screen_rect.width)
+        col_offset, width = row.column_spans(screen_rect.width)[col_index]
+        x = screen_rect.x - row.x_offset + col_offset
         if x + width <= screen_rect.x or x >= screen_rect.x + screen_rect.width:
             client.hide()
             return
         # A column straddling the screen edge (partially scrolled into
-        # view) would otherwise be placed at its full pixel_width, which
+        # view) would otherwise be placed at its full width, which
         # bleeds the window past screen_rect's bounds onto whatever's
         # physically next to it (another monitor, or nothing). Clip x
         # and width to the screen's bounds so only the on-screen portion
