@@ -24,14 +24,23 @@ import os
 
 from libqtile import qtile
 
-from qconfig.scrolling import Column, Row, Scrolling
+from qconfig.scrolling import Column, Row
 
 _STATE_FILE = os.path.expanduser("~/.cache/qtile/scrolling_state.json")
 
 
 def _find_scrolling_layout(group):
+    # Matched by class name, not isinstance(). Qtile.restart() calls
+    # self.config.load() (a pre-flight validation reload) BEFORE firing
+    # the "restart" hook, and that reload calls importlib.reload() on
+    # every module under the config directory -- including
+    # qconfig/scrolling.py. That produces a NEW Scrolling class object,
+    # distinct by identity from the class the already-running layout
+    # instances were originally built from, so isinstance(layout,
+    # Scrolling) against a freshly re-imported Scrolling would silently
+    # fail to match any live instance, every time, on every restart.
     for layout in group.layouts:
-        if isinstance(layout, Scrolling):
+        if type(layout).__name__ == "Scrolling":
             return layout
     return None
 

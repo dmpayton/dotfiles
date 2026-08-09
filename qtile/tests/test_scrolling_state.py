@@ -60,6 +60,29 @@ def make_scrolling_with_rows(rows_spec):
     return layout, windows
 
 
+def test_find_scrolling_layout_matches_by_class_name_not_identity():
+    # qtile's restart command calls self.config.load() (Config.load(), a
+    # pre-flight validation reload) BEFORE hook.fire("restart") -- and
+    # Config.load() calls importlib.reload() on every module under the
+    # config directory, including qconfig/scrolling.py. That creates a
+    # NEW Scrolling class object, distinct (by identity) from the class
+    # the already-running layout instances were originally built from.
+    # isinstance(layout, Scrolling) against the freshly re-imported name
+    # then fails for every live instance, even though it's genuinely a
+    # Scrolling layout in every way that matters. Match by class name
+    # instead, which survives a reload.
+    class FakeReloadedScrolling:
+        pass
+
+    FakeReloadedScrolling.__name__ = "Scrolling"
+    layout = FakeReloadedScrolling()
+    group = FakeGroup("sjvair", layouts=[layout])
+
+    found = scrolling_state._find_scrolling_layout(group)
+
+    assert found is layout
+
+
 def test_save_scrolling_state_writes_rows_columns_and_active_indices(tmp_path, monkeypatch):
     monkeypatch.setattr(scrolling_state, "_STATE_FILE", str(tmp_path / "state.json"))
 
