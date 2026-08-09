@@ -19,8 +19,8 @@ from qconfig.helpers.screen_locks import (
     enforce_screen_locks, load_screen_locks, make_lock_rule, next_group_skip_locked,
     prev_group_skip_locked, toggle_screen_lock,
 )
-from qconfig.helpers.scrolling_state import load_and_apply_scrolling_state, save_scrolling_state
 from qconfig.helpers.screens import move_window_to_next_screen, move_window_to_prev_screen
+from qconfig.helpers.scrolling_state import load_and_apply_scrolling_state, save_scrolling_state
 from qconfig.scrolling import Scrolling
 from qconfig.helpers.sticky import toggle_sticky_windows
 from qconfig.variables import *

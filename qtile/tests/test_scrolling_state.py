@@ -1,4 +1,5 @@
 import json
+import os
 
 from qconfig.helpers import scrolling_state
 from qconfig.scrolling import Column, Row, Scrolling
@@ -26,6 +27,7 @@ class FakeGroup:
     def focus(self, window, warp=True):
         self.focused = window
         self.focus_calls.append((window, warp))
+        self.layout_all()
 
     def layout_all(self):
         self.layout_all_calls += 1
@@ -84,13 +86,13 @@ def test_save_scrolling_state_writes_rows_columns_and_active_indices(tmp_path, m
                 {
                     "active_index": 1,
                     "columns": [
-                        {"wid": 100, "width_fraction": 0.5},
-                        {"wid": 200, "width_fraction": 0.5},
+                        {"wid": 100, "width_fraction": 0.5, "pre_maximize_fraction": None},
+                        {"wid": 200, "width_fraction": 0.5, "pre_maximize_fraction": None},
                     ],
                 },
                 {
                     "active_index": 0,
-                    "columns": [{"wid": 300, "width_fraction": 1.0}],
+                    "columns": [{"wid": 300, "width_fraction": 1.0, "pre_maximize_fraction": None}],
                 },
             ],
         }
@@ -324,3 +326,161 @@ def test_load_and_apply_scrolling_state_active_row_on_trailing_empty_row(tmp_pat
     assert [col.window.wid for col in new_layout.rows[last_content_row_index].columns] == [300]
     assert new_group.focused is new_windows[300]
     assert new_group.focus_calls == [(new_windows[300], False)]
+
+
+def test_load_and_apply_scrolling_state_round_trips_pre_maximize_fraction(tmp_path, monkeypatch):
+    # A column that was maximized at save time has pre_maximize_fraction
+    # set to the width it should restore to on un-maximize. If that
+    # weren't persisted, the column would come back with width_fraction
+    # 1.0 and pre_maximize_fraction None, and maximize()'s un-maximize
+    # path would get stuck re-recording 1.0 as its own restore value.
+    monkeypatch.setattr(scrolling_state, "_STATE_FILE", str(tmp_path / "state.json"))
+
+    layout, _ = make_scrolling_with_rows([[(100, 1.0)]])
+    layout.rows[0].columns[0].pre_maximize_fraction = 0.5
+    layout.active_row_index = 0
+    layout.rows[0].active_index = 0
+    group = FakeGroup("sjvair", layouts=[layout])
+    monkeypatch.setattr(scrolling_state, "qtile", FakeQtile([group]))
+    scrolling_state.save_scrolling_state()
+
+    new_layout = Scrolling()
+    new_windows = {100: FakeWindow(100)}
+    new_group = FakeGroup("sjvair", layouts=[new_layout], windows=list(new_windows.values()))
+    fake_qtile = FakeQtile([new_group])
+    fake_qtile.windows_map = new_windows
+    monkeypatch.setattr(scrolling_state, "qtile", fake_qtile)
+
+    scrolling_state.load_and_apply_scrolling_state()
+
+    assert new_layout.rows[0].columns[0].width_fraction == 1.0
+    assert new_layout.rows[0].columns[0].pre_maximize_fraction == 0.5
+
+
+def test_load_and_apply_scrolling_state_deletes_state_file_after_loading(tmp_path, monkeypatch):
+    # A stale snapshot from a much earlier restart shouldn't be silently
+    # reapplied on a later, unrelated reload (`startup` also fires on a
+    # plain config reload, not just a restart) -- the state file must be
+    # removed once it's been successfully read and applied.
+    state_file = tmp_path / "state.json"
+    monkeypatch.setattr(scrolling_state, "_STATE_FILE", str(state_file))
+
+    layout, _ = make_scrolling_with_rows([[(100, 0.5)]])
+    layout.active_row_index = 0
+    layout.rows[0].active_index = 0
+    group = FakeGroup("sjvair", layouts=[layout])
+    monkeypatch.setattr(scrolling_state, "qtile", FakeQtile([group]))
+    scrolling_state.save_scrolling_state()
+    assert os.path.exists(state_file)
+
+    new_layout = Scrolling()
+    window_100 = FakeWindow(100)
+    new_group = FakeGroup("sjvair", layouts=[new_layout], windows=[window_100])
+    fake_qtile = FakeQtile([new_group])
+    fake_qtile.windows_map = {100: window_100}
+    monkeypatch.setattr(scrolling_state, "qtile", fake_qtile)
+
+    scrolling_state.load_and_apply_scrolling_state()
+
+    assert not os.path.exists(state_file)
+
+
+def test_load_and_apply_scrolling_state_handles_two_groups_independently(tmp_path, monkeypatch):
+    # The original design doc's testing section called for round-trip
+    # coverage across a multi-row, multi-column Scrolling instance in
+    # two distinct groups -- confirm each group's rebuilt layout reflects
+    # only what was saved for that group, not its sibling's.
+    monkeypatch.setattr(scrolling_state, "_STATE_FILE", str(tmp_path / "state.json"))
+
+    layout_a, _ = make_scrolling_with_rows([
+        [(100, 0.5), (200, 0.5)],
+        [(300, 1.0)],
+    ])
+    layout_a.rows[0].active_index = 1
+    layout_a.rows[1].active_index = 0
+    layout_a.active_row_index = 0
+
+    layout_b, _ = make_scrolling_with_rows([
+        [(400, 1.0)],
+        [(500, 0.3), (600, 0.7)],
+    ])
+    layout_b.rows[0].active_index = 0
+    layout_b.rows[1].active_index = 1
+    layout_b.active_row_index = 1
+
+    group_a = FakeGroup("sjvair", layouts=[layout_a])
+    group_b = FakeGroup("chat", layouts=[layout_b])
+    monkeypatch.setattr(scrolling_state, "qtile", FakeQtile([group_a, group_b]))
+    scrolling_state.save_scrolling_state()
+
+    new_layout_a = Scrolling()
+    new_windows_a = {wid: FakeWindow(wid) for wid in (100, 200, 300)}
+    new_group_a = FakeGroup("sjvair", layouts=[new_layout_a], windows=list(new_windows_a.values()))
+
+    new_layout_b = Scrolling()
+    new_windows_b = {wid: FakeWindow(wid) for wid in (400, 500, 600)}
+    new_group_b = FakeGroup("chat", layouts=[new_layout_b], windows=list(new_windows_b.values()))
+
+    fake_qtile = FakeQtile([new_group_a, new_group_b])
+    fake_qtile.windows_map = {**new_windows_a, **new_windows_b}
+    monkeypatch.setattr(scrolling_state, "qtile", fake_qtile)
+
+    scrolling_state.load_and_apply_scrolling_state()
+
+    assert [col.window.wid for col in new_layout_a.rows[0].columns] == [100, 200]
+    assert [col.window.wid for col in new_layout_a.rows[1].columns] == [300]
+    assert new_layout_a.active_row_index == 0
+    assert new_group_a.focused is new_windows_a[200]
+
+    assert [col.window.wid for col in new_layout_b.rows[0].columns] == [400]
+    assert [col.window.wid for col in new_layout_b.rows[1].columns] == [500, 600]
+    assert new_layout_b.active_row_index == 1
+    assert new_group_b.focused is new_windows_b[600]
+
+
+def test_load_and_apply_scrolling_state_isolates_a_malformed_group_entry(tmp_path, monkeypatch):
+    # A hand-edited or otherwise malformed saved group entry (e.g. missing
+    # a "columns" key on one of its rows) must not abort loading the rest
+    # of the file -- other, well-formed groups should still be rebuilt,
+    # and no exception should propagate out.
+    state_file = tmp_path / "state.json"
+    monkeypatch.setattr(scrolling_state, "_STATE_FILE", str(state_file))
+
+    saved = {
+        "broken": {
+            "active_row_index": 0,
+            "rows": [
+                {"active_index": 0},  # missing "columns"
+            ],
+        },
+        "sjvair": {
+            "active_row_index": 0,
+            "rows": [
+                {
+                    "active_index": 0,
+                    "columns": [{"wid": 100, "width_fraction": 0.5, "pre_maximize_fraction": None}],
+                },
+            ],
+        },
+    }
+    os.makedirs(os.path.dirname(state_file), exist_ok=True)
+    with open(state_file, "w") as f:
+        json.dump(saved, f)
+
+    broken_layout = Scrolling()
+    broken_window = FakeWindow(999)
+    broken_group = FakeGroup("broken", layouts=[broken_layout], windows=[broken_window])
+
+    good_layout = Scrolling()
+    good_window = FakeWindow(100)
+    good_group = FakeGroup("sjvair", layouts=[good_layout], windows=[good_window])
+
+    fake_qtile = FakeQtile([broken_group, good_group])
+    fake_qtile.windows_map = {999: broken_window, 100: good_window}
+    monkeypatch.setattr(scrolling_state, "qtile", fake_qtile)
+
+    scrolling_state.load_and_apply_scrolling_state()  # must not raise
+
+    assert [col.window.wid for col in good_layout.rows[0].columns] == [100]
+    assert good_layout.active_row_index == 0
+    assert good_group.focused is good_window
