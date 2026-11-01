@@ -22,6 +22,7 @@ from qconfig.helpers.screen_locks import (
 from qconfig.helpers.screens import move_window_to_next_screen, move_window_to_prev_screen
 from qconfig.helpers.scrolling_state import load_and_apply_scrolling_state, save_scrolling_state
 from qconfig.scrolling import Scrolling
+from qconfig.widgets.claude_usage import ClaudeUsage
 from qconfig.helpers.sticky import toggle_sticky_windows
 from qconfig.variables import *
 
@@ -153,6 +154,18 @@ class Widget(object):
         margin_y=10,
         type='linefill',
         width=75,
+    )
+
+    claude_usage = dict(
+        width=75,
+        fill_color=theme['foreground'],
+        warn_color=theme['urgent'],
+        critical_color=theme['accent'],
+        track_color=widget_background_color,
+        tooltip_font=bar_font,
+        tooltip_fontsize=14,
+        tooltip_background=widget_background_color,
+        tooltip_color=bar_foreground_color,
     )
 
     groupbox = dict(
@@ -307,6 +320,7 @@ screens = [
             widget.MemoryGraph(graph_color='#00FE81', fill_color='#0B544A', **Widget.graph),
             widget.SwapGraph(graph_color='#F2C03B', fill_color='#484438', **Widget.graph),
             widget.NetGraph(graph_color='#18BAEB', fill_color='#114364', interface='wlan0', **Widget.graph),
+            widget.modify(ClaudeUsage, **Widget.claude_usage),
 
             widget.CurrentLayoutIcon(scale=.4, custom_icon_paths=[icons_dir]),
             widget.StatusNotifier(),
