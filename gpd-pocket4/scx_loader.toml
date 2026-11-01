@@ -1,0 +1,8 @@
+# Installed to /etc/scx_loader.toml. scx_lavd was built for handhelds (Steam
+# Deck); --autopower follows the power-profiles-daemon profile, which
+# xfce4-power-manager switches on AC/battery.
+default_sched = "scx_lavd"
+default_mode = "Auto"
+
+[scheds.scx_lavd]
+auto_mode = ["--autopower"]

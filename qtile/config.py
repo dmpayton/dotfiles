@@ -323,7 +323,7 @@ screens = [
             widget.modify(ClaudeUsage, **Widget.claude_usage),
 
             widget.CurrentLayoutIcon(scale=.4, custom_icon_paths=[icons_dir]),
-            widget.StatusNotifier(),
+            widget.StatusNotifier(icon_theme='breeze-dark'),
             widget.Systray(**Widget.systray),
 
             widget.Spacer(length=5),

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Genmon panel script: show the active power profile, click to cycle.
+# Left-click cycles power-saver -> balanced -> performance -> power-saver.
+set -euo pipefail
+PATH=/usr/bin:/bin:$PATH
+
+case "${1:-}" in
+  cycle)
+    cur=$(powerprofilesctl get)
+    case "$cur" in
+      power-saver) next=balanced ;;
+      balanced)    next=performance ;;
+      *)           next=power-saver ;;
+    esac
+    powerprofilesctl set "$next"
+    exit 0
+    ;;
+esac
+
+cur=$(powerprofilesctl get 2>/dev/null || echo unknown)
+case "$cur" in
+  performance) icon=power-profile-performance-symbolic; label=Perf ;;
+  balanced)    icon=power-profile-balanced-symbolic;    label=Bal  ;;
+  power-saver) icon=power-profile-power-saver-symbolic; label=Save ;;
+  *)           icon=dialog-question-symbolic;           label="?"  ;;
+esac
+
+printf '<img>%s</img>\n' "$icon"
+printf '<txt>%s</txt>\n' "$label"
+printf '<tool>Power profile: %s\nClick to cycle</tool>\n' "$cur"
+printf '<txtclick>%s cycle</txtclick>\n' "$HOME/.local/bin/ppd-genmon"

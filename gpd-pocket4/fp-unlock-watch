@@ -1,0 +1,21 @@
+#!/bin/sh
+# Unlock betterlockscreen (i3lock) with a fingerprint touch, no Enter needed.
+# i3lock only starts PAM after Enter, so while it's running we verify in
+# parallel and kill it on a match. Typing the password still works as usual.
+out="${XDG_RUNTIME_DIR:-/tmp}/fp-unlock-watch.out"
+
+while :; do
+  if pgrep -xu "$USER" i3lock >/dev/null; then
+    fprintd-verify >"$out" 2>&1 &
+    vpid=$!
+    # Stop waiting on the reader once i3lock is gone (password unlock),
+    # so it isn't left claimed for sudo etc.
+    while kill -0 "$vpid" 2>/dev/null && pgrep -xu "$USER" i3lock >/dev/null; do
+      sleep 0.5
+    done
+    kill "$vpid" 2>/dev/null
+    wait "$vpid" 2>/dev/null
+    grep -q 'verify-match' "$out" && pkill -xu "$USER" i3lock
+  fi
+  sleep 1
+done
