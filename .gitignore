@@ -1,2 +1,17 @@
 *.pyc
 qtile/.venv/
+
+# Third-party tools installed into bin/ (~/.local/bin points here)
+bin/ansible*
+bin/claude
+bin/codex
+bin/inv
+bin/invoke
+bin/uv
+bin/uvx
+# Installed by gpdpocket4tweaks/power-control/install.sh
+bin/power-control-app
+bin/ryzen-power-set
+
+# Claude Code session scratch
+.superpowers/
