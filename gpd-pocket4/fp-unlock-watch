@@ -2,7 +2,12 @@
 # Unlock betterlockscreen (i3lock) with a fingerprint touch, no Enter needed.
 # i3lock only starts PAM after Enter, so while it's running we verify in
 # parallel and kill it on a match. Typing the password still works as usual.
-out="${XDG_RUNTIME_DIR:-/tmp}/fp-unlock-watch.out"
+# Keep verify output in the user-only runtime dir: a file another user could
+# write to would let them fake a match.
+[ -n "$XDG_RUNTIME_DIR" ] || { echo "fp-unlock-watch: XDG_RUNTIME_DIR unset" >&2; exit 1; }
+out=$(mktemp "$XDG_RUNTIME_DIR/fp-unlock-watch.XXXXXX") || exit 1
+trap 'rm -f "$out"' EXIT
+trap 'exit 1' INT TERM
 
 while :; do
   if pgrep -xu "$USER" i3lock >/dev/null; then
