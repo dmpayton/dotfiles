@@ -11,6 +11,7 @@ blueman-applet &
 pasystray &
 xfce4-clipman &
 ~/dev/dotfiles/gpd-pocket4/fp-unlock-watch &
+~/dev/dotfiles/gpd-pocket4/autorotate &
 # ryzenadj tray (gpdpocket4tweaks/power-control); its unit waits on
 # graphical-session.target, which qtile never reaches, so start it here.
 systemctl --user start power-control-app &

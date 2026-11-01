@@ -1,0 +1,35 @@
+#!/bin/sh
+# Rotate the GPD Pocket 4 panel (and its touchscreen) to follow the
+# accelerometer, via iio-sensor-proxy. Only acts while the laptop screen is the
+# only output: when docked, autorandr's layout wins.
+#
+# Pause it with: touch "$XDG_RUNTIME_DIR/autorotate.off"   (rm to resume)
+
+output=eDP
+# Same scaling as the autorandr profiles and the LightDM setup script.
+scale=0.5714x0.5714
+pause="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/autorotate.off"
+
+external_connected() {
+  xrandr --query | grep ' connected' | grep -qv "^$output "
+}
+
+rotate() {
+  [ -e "$pause" ] && return
+  external_connected && return
+  xrandr --output "$output" --rotate "$1" --scale "$scale"
+  # map-to-output derives the touch matrix from the CRTC, rotation included.
+  xinput list --name-only | grep NVTK0603 | while read -r dev; do
+    xinput map-to-output "$dev" "$output"
+  done
+}
+
+# monitor-sensor only prints on change; "undefined" (lying flat) is ignored.
+monitor-sensor --accel | while read -r line; do
+  case "$line" in
+    *"orientation changed: normal"*)    rotate normal ;;
+    *"orientation changed: bottom-up"*) rotate inverted ;;
+    *"orientation changed: left-up"*)   rotate left ;;
+    *"orientation changed: right-up"*)  rotate right ;;
+  esac
+done

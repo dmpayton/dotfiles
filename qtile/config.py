@@ -294,6 +294,9 @@ keys = [
     # Toggle Trackpad
     # Key([], 'XF86TouchpadToggle', lazy.spawn('xinput-toggle -r "TouchPad"')),
 
+    # Toggle Touchscreen (GPD Pocket 4)
+    Key([mod, 'control'], 't', lazy.spawn(os.path.expanduser('~/dev/dotfiles/gpd-pocket4/touch-toggle'))),
+
     # Display
     Key([mod, 'control'], 'p', lazy.spawn('autorandr --change --force')),
 

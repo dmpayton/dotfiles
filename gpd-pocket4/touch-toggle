@@ -1,0 +1,14 @@
+#!/bin/sh
+# Toggle the touchscreen. Uses the wacom driver's Touch switch rather than
+# disabling the X device: a disabled device keeps queueing kernel events and
+# replays them when re-enabled, while Touch off reads and discards them.
+# Not persisted; touch is back on after re-login.
+dev="NVTK0603:00 0603:F001 touch"
+
+if [ "$(xsetwacom get "$dev" Touch)" = on ]; then
+  xsetwacom set "$dev" Touch off
+  notify-send -t 2000 -i input-touchscreen Touchscreen off
+else
+  xsetwacom set "$dev" Touch on
+  notify-send -t 2000 -i input-touchscreen Touchscreen on
+fi
