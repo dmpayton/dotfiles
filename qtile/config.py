@@ -473,5 +473,5 @@ mouse = (
     ),
 )
 
-bring_front_click = True
+bring_front_click = 'floating_only'  # True raises tiled windows over kept-above floats
 floats_kept_above = True
