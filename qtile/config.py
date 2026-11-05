@@ -72,6 +72,23 @@ def _load_screen_locks():
 hook.subscribe.restart(save_scrolling_state)
 
 
+@hook.subscribe.client_managed
+def _size_quick_look(window):
+    '''
+        Open sushi (Thunar's Space-to-preview) at a fixed fraction of the
+        screen, centered, instead of whatever size it picks for the file.
+    '''
+    if 'org.gnome.NautilusPreviewer' not in (window.get_wm_class() or []):
+        return
+    screen = window.group.screen if window.group else qtile.current_screen
+    width, height = int(screen.width * 0.6), int(screen.height * 0.7)
+    window.place(
+        screen.x + (screen.width - width) // 2,
+        screen.y + (screen.height - height) // 2,
+        width, height, window.borderwidth, window.bordercolor,
+    )
+
+
 @hook.subscribe.startup
 def _load_scrolling_state():
     load_and_apply_scrolling_state()
@@ -372,7 +389,8 @@ layouts = (
 
 floating_layout = layout.Floating(
     float_rules=[
-        *layout.Floating.default_float_rules
+        *layout.Floating.default_float_rules,
+        Match(wm_class='org.gnome.NautilusPreviewer'),  # sushi quick look
     ],
     **layout_defaults
 )
