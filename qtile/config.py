@@ -23,6 +23,7 @@ from qconfig.helpers.screens import move_window_to_next_screen, move_window_to_p
 from qconfig.helpers.scrolling_state import load_and_apply_scrolling_state, save_scrolling_state
 from qconfig.scrolling import Scrolling
 from qconfig.widgets.claude_usage import ClaudeUsage
+from qconfig.widgets.minimized_windows import MinimizedWindows
 from qconfig.helpers.sticky import toggle_sticky_windows
 from qconfig.variables import *
 
@@ -160,6 +161,17 @@ class Widget(object):
         mouse_callbacks={
             'Button1': calendar_popup.show()
         },
+    )
+
+    minimized_windows = dict(
+        padding=15,
+        foreground=theme['foreground'],
+        decorations=[widget.decorations.RectDecoration(**widget_background)],
+        menu_config=dict(
+            background=widget_background_color,
+            highlight=bar_background_color,
+            row_height=14,
+        ),
     )
 
     graph = dict(
@@ -333,6 +345,7 @@ screens = [
         top=bar.Bar(widgets=[
             widget.GroupBox2(**Widget.groupbox),
             widget.WindowName(padding=15, decorations=[widget.decorations.RectDecoration(**widget_background)]),
+            widget.modify(MinimizedWindows, **Widget.minimized_windows),
 
             widget.Spacer(length=5),
 
@@ -356,6 +369,7 @@ screens = [
         top=bar.Bar(widgets=[
             widget.GroupBox2(**Widget.groupbox),
             widget.WindowName(padding=15, decorations=[widget.decorations.RectDecoration(**widget_background)]),
+            widget.modify(MinimizedWindows, **Widget.minimized_windows),
             widget.CurrentLayoutIcon(scale=.4, custom_icon_paths=[icons_dir]),
             widget.Clock(**Widget.clock),
         ], **bar_defaults),
@@ -365,6 +379,7 @@ screens = [
         top=bar.Bar(widgets=[
             widget.GroupBox2(**Widget.groupbox),
             widget.WindowName(padding=15, decorations=[widget.decorations.RectDecoration(**widget_background)]),
+            widget.modify(MinimizedWindows, **Widget.minimized_windows),
             widget.CurrentLayoutIcon(scale=.4, custom_icon_paths=[icons_dir]),
             widget.Clock(**Widget.clock),
         ], **bar_defaults),
