@@ -11,6 +11,7 @@ from qtile_extras import widget
 from qtile_extras.widget.groupbox2 import GroupBoxRule
 
 from qconfig.popups.calendar import CalendarPopup
+from qconfig.helpers.brightness import brightness
 from qconfig.helpers.kitty_scaling import rescale_all_screens, spawn_scaled_terminal
 from qconfig.popups.layout_help import LayoutHelpPopup
 from qconfig.popups.scrolling_minimap import ScrollingMinimapPopup
@@ -98,12 +99,14 @@ def _load_scrolling_state():
 @lazy.function
 def adjust_brightness(qtile, direction):
     '''
-        Adjust the brightness by 10% in 1% increments for a nice fade.
+        Step all screens by 10%; the laptop fades in 1% increments.
     '''
-    amount = '+1%' if direction == 1 else '1%-'
-    for x in range(10):
-        for device in ['amdgpu_bl1']:
-            subprocess.run(f'brightnessctl -d {device} set {amount}', shell=True)
+    brightness.adjust(direction)
+
+
+@hook.subscribe.startup
+def _sync_brightness():
+    brightness.sync()
 
 
 #
